@@ -29,7 +29,13 @@ panels ─ point box ─► example ─► visual ─► detail
   sequence or data model: what it needs turns blue, what needs it turns red, and everything
   else fades. Flow buttons fade everything outside one flow, and any item named in the
   text links back to the diagram.
-- **A recommendation when there's a choice**, with the options side by side.
+- **Decisions you answer by picking.** When you have choices to make, they all go on one
+  **Decisions** tab, the same way integration-assistant's merge review asks them: one card
+  per decision (what happens today, what the answer changes, a real example, a visual, the
+  options with risk and effort), each picker starting on Claude's recommendation. The bar at
+  the bottom builds your reply (`[decisions … rev 3 …] D1:1 D2:2`); copy it as is or change
+  any pick first. Claude checks the reply's `rev` against the live page, shows a summary
+  table, and waits for your go before acting.
 - Light and dark themes, and it works on a phone.
 
 ## What's inside

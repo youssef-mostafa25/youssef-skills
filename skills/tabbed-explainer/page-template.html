@@ -3,6 +3,8 @@
   blocks verbatim, and fill in only the content: the title, the header, one tab button and
   one panel per tab, and the visuals copied from the visuals/ folder. Delete every HTML comment and
   any optional block you don't use. Check that no {{ remains before publishing.
+  A page that asks the reader to choose keeps the Decisions tab, #page-meta and the reply bar
+  (see SKILL.md, "Decisions"); every other page deletes all three.
 -->
 <title>{{PAGE_NAME}}</title>
 <meta name="claude:viewport-fit-sides" content="cover">
@@ -141,6 +143,42 @@ figure.viz { margin: 0; background: var(--surface); border: 1px solid var(--line
 .focus-panel h4 { margin: 0; font-family: var(--font-display); font-size: 15px; }
 .focus-panel ul { margin: 0; padding-left: 18px; display: grid; gap: 3px; }
 
+/* ---------- Decisions tab: only on a page that asks the reader to choose ---------- */
+.tablist button .tabbadge { font-family: var(--font-body); font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--good); }
+.tablist button[aria-selected="true"] .tabbadge { color: var(--bg); opacity: .85; }
+.dcards { display: grid; gap: 22px; }
+.dcard { background: var(--surface); border: 1px solid var(--line); border-top: 4px solid var(--accent); border-radius: 10px; padding: 18px 20px; display: grid; gap: 14px; min-width: 0; scroll-margin-top: 90px; }
+.dcard-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.dcard-head h3 { flex: 1 1 320px; min-width: 0; }
+.dcard-head .num { font-family: var(--font-mono); color: var(--muted); font-size: 14px; }
+.dcard .thepoint { font-size: 16px; font-weight: 500; max-width: 80ch; }
+.explain { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 14px; }
+.explain > div { display: grid; gap: 6px; align-content: start; min-width: 0; }
+.explain p { max-width: none; }
+table.opts { min-width: 680px; }
+table.opts tr.rec td { background: var(--good-soft); }
+table.opts td:first-child { font-family: var(--font-mono); white-space: nowrap; }
+.effort { display: inline-block; font-family: var(--font-mono); font-weight: 600; font-size: 12px; padding: 2px 8px; border-radius: 4px; background: var(--sunk); color: var(--ink); }
+.recbox { background: var(--good-soft); border-radius: 8px; padding: 12px 14px; display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; }
+.recbox p { flex: 1 1 360px; min-width: 0; max-width: none; }
+.recbox strong { color: var(--good); }
+.userec { font: inherit; font-size: 14px; font-weight: 600; padding: 8px 14px; border-radius: 6px; border: 1px solid var(--good); background: var(--good-soft); color: var(--good); cursor: pointer; }
+select.pick { font: inherit; font-size: 13px; padding: 5px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--ink); min-width: 84px; }
+.glossary { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 10px 20px; margin: 0; }
+.glossary div { min-width: 0; }
+.glossary dt { font-weight: 600; font-family: var(--font-mono); font-size: 13px; }
+.glossary dd { margin: 2px 0 0; color: var(--muted); font-size: 14px; }
+a[data-goto] { color: inherit; text-decoration: underline; text-decoration-color: var(--muted); text-underline-offset: 2px; }
+/* The reply bar: pinned to the bottom, holds the reply the pickers build. */
+body:has(.replybar) { padding-bottom: 132px; }
+.replybar { position: fixed; left: 0; right: 0; bottom: 0; background: var(--surface); border-top: 1px solid var(--line); z-index: 5;
+  padding: 10px max(16px, env(safe-area-inset-right, 0px)) calc(10px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px)); }
+.replybar-inner { max-width: 1200px; margin-inline: auto; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
+.replybar code { flex: 1 1 280px; min-width: 0; overflow-x: auto; white-space: nowrap; background: var(--sunk); border-radius: 6px; padding: 7px 10px; font-size: 13px; }
+.replybar button { font: inherit; font-size: 13px; font-weight: 600; padding: 7px 14px; border-radius: 6px; border: 0; background: var(--ink); color: var(--bg); cursor: pointer; }
+.replybar .status { font-size: 13px; color: var(--muted); min-width: 60px; }
+.replybar .whichtab { font-size: 12px; font-weight: 600; color: var(--muted); background: var(--sunk); border-radius: 999px; padding: 3px 10px; white-space: nowrap; }
+
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; scroll-behavior: auto !important; } }
 </style>
 
@@ -154,6 +192,8 @@ figure.viz { margin: 0; background: var(--surface); border: 1px solid var(--line
 <!-- One button per tab, in reading order. data-tab is a short ASCII slug; it is also the #hash. -->
 <nav class="tablist" role="tablist" aria-label="Sections">
   <button type="button" role="tab" id="tab-{{slug}}" data-tab="{{slug}}" aria-controls="panel-{{slug}}">{{Tab name}}<small>{{what's inside, 2-4 words}}</small></button>
+  <!-- optional, only when the reader must choose: the Decisions tab, always last. The script adds its "Decide here" badge. -->
+  <button type="button" role="tab" id="tab-decisions" data-tab="decisions" aria-controls="panel-decisions">Decisions<small>{{N}} choices for you</small></button>
 </nav>
 
 <!-- One panel per tab. -->
@@ -164,6 +204,111 @@ figure.viz { margin: 0; background: var(--surface); border: 1px solid var(--line
     <!-- Paste visuals from the visuals/ folder here: each is a <figure class="viz"> block plus its <script>. -->
   </section>
 </div>
+
+<!-- ================= DECISIONS (optional; always the last tab, the only one with pickers) =================
+     Keep it, #page-meta and the .replybar together, or delete all three when the page asks nothing. -->
+<div role="tabpanel" id="panel-decisions" data-tab="decisions" aria-labelledby="tab-decisions">
+  <section>
+    <div class="section-head">
+      <h2>Recommendations at a glance</h2>
+      <p>Effort is a rough guess: <span class="effort">S</span> a few hours · <span class="effort">M</span> about a day · <span class="effort">L</span> several days. Risk is what could go wrong if you follow the recommendation. Each card below explains why.</p>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>#</th><th>Decision</th><th>Recommended</th><th>Effort</th><th>Risk</th></tr></thead>
+        <tbody>
+          <!-- repeat: one row per decision card -->
+          <tr><td><a href="#decision-D1" data-goto="decisions">D1</a></td><td>{{Decision title}}</td><td>{{1 · short name of the option}}</td><td><span class="effort">{{S|M|L}}</span></td><td>{{Low | Medium | High}}</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="recbox">
+      <p><strong>Every pick starts on its recommendation</strong>, so the bar at the bottom already holds a full reply. Change any pick you disagree with; this button puts them all back.</p>
+      <button type="button" class="userec">Reset to recommendations</button>
+    </div>
+  </section>
+
+  <!-- optional: only when the cards use terms a newcomer wouldn't know -->
+  <section>
+    <div class="section-head"><h2>Words used here</h2></div>
+    <dl class="glossary">
+      <!-- repeat -->
+      <div><dt>{{term}}</dt><dd>{{Plain-words definition, with an example from this material.}}</dd></div>
+    </dl>
+  </section>
+
+  <section>
+    <div class="section-head">
+      <h2>The decisions, one at a time</h2>
+      <p>Each card says what happens today, what the answer changes, a real example, the options and what we recommend. Its picker starts on the recommendation. "Other" means you'll describe your own approach in the reply.</p>
+    </div>
+    <div class="dcards">
+<!-- repeat: one card per decision, the one that unblocks the most first. id="decision-D<n>".
+     data-rec on the select = the recommended option's value. One <option> per option row, then Other. -->
+<article class="dcard" id="decision-D1">
+  <div class="dcard-head"><span class="num">D1</span><h3>{{Decision title in plain words}}</h3><span class="chip accent">{{optional: the task or area it belongs to}}</span></div>
+  <p class="thepoint">{{One or two sentences: what you are choosing, before any detail.}}</p>
+  <div class="explain">
+    <div><span class="label">What happens today</span><p>{{The current behaviour, with <code>file:line</code> references or the real value.}}</p></div>
+    <div><span class="label">What the answer changes</span><p>{{What each option would change on that same example, and what is lost or risked.}}</p></div>
+  </div>
+  <div class="explain">
+    <div><span class="label">Example</span><pre class="code">{{The real code line, request, row or sequence. Escape &lt; and &amp;. Label an invented one "Illustration".}}</pre></div>
+  </div>
+  <!-- When the answer changes a chain of steps or a before/after, paste a visual from visuals/ here
+       (today-after, pipeline, outcome-grid, case-timelines …), with its own id prefix. -->
+  <div class="table-wrap"><table class="opts">
+    <thead><tr><th>Option</th><th>What you do</th><th>What you get</th><th>Risk</th><th>Effort</th></tr></thead>
+    <tbody>
+      <!-- repeat: one row per option; class="rec" and "✓" on the recommended one -->
+      <tr class="rec"><td>1 ✓</td><td>{{The resulting code or behaviour}}</td><td>{{The outcome}}</td><td>{{What could go wrong}}</td><td><span class="effort">{{S|M|L}}</span></td></tr>
+      <tr><td>2</td><td>{{The resulting code or behaviour}}</td><td>{{The outcome}}</td><td>{{What could go wrong}}</td><td><span class="effort">{{S|M|L}}</span></td></tr>
+    </tbody>
+  </table></div>
+  <div class="recbox"><p><strong>Recommendation: option {{1}}.</strong> {{Why, in one or two sentences.}}</p>
+  <select class="pick" data-issue="D1" data-rec="1" aria-label="Pick for D1"><option value="">—</option><option>1</option><option>2</option><option value="other">Other</option></select></div>
+</article>
+    </div>
+  </section>
+
+  <!-- optional -->
+  <section>
+    <div class="section-head">
+      <h2>Settled already, no decision needed</h2>
+      <p>These have one right answer, or are only worth knowing. They are done (or left alone) as described.</p>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Item</th><th>What happens</th></tr></thead>
+        <tbody>
+          <!-- repeat -->
+          <tr><td>{{Short name}}</td><td>{{What will be done, and why there is only one right answer}}</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section>
+    <div class="section-head"><h2>What happens after you decide</h2></div>
+    <div class="point">
+      <strong>{{Nothing happens until you send your reply and say go}}</strong>
+      <span>{{Your picks come back as a summary table; after your go-ahead, what is done with them, in order.}}</span>
+    </div>
+  </section>
+</div>
+</div>
+
+<!-- optional, with the Decisions tab: the revision the copied reply names. Bump "rev" and set "updated" on every publish;
+     bump "round" only when the decisions are rebuilt so old picks no longer mean the same thing. -->
+<script type="application/json" id="page-meta">{"page": "{{short-slug}}", "rev": 1, "round": 1, "updated": "{{YYYY-MM-DD HH:MM UTC}}"}</script>
+<div class="replybar" role="region" aria-label="Your reply">
+  <div class="replybar-inner">
+    <span class="label">Your reply</span>
+    <span class="whichtab" id="reply-tab">Decisions</span>
+    <code id="reply">Pick an option on the Decisions tab</code>
+    <button type="button" id="copy">Copy reply</button>
+    <span class="status" id="copy-status" aria-live="polite"></span>
+  </div>
 </div>
 
 <div class="viz-tip" id="viz-tip" hidden></div>
@@ -200,6 +345,53 @@ figure.viz { margin: 0; background: var(--surface); border: 1px solid var(--line
       var t = document.getElementById((a.getAttribute('href') || '').slice(1)); if (t) t.scrollIntoView({ block: 'center' });
     });
   });
+})();
+
+/* Decisions (only when the page has a Decisions tab). Every <select class="pick" data-issue="D1"
+   data-rec="1"> starts on its recommendation; a saved pick wins. The bar holds the reply: a header
+   naming the page and its rev, then "D1:1 D2:other (…describe)". Picks are saved per page and
+   round, keyed by data-issue, so a republish keeps them and a new card starts on its recommendation. */
+(function () {
+  var panel = document.getElementById('panel-decisions'), replyEl = document.getElementById('reply');
+  if (!panel || !replyEl) return;
+  var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
+  var meta = {}; try { meta = JSON.parse(document.getElementById('page-meta').textContent) || {}; } catch (e) {}
+  var page = meta.page || document.title;
+  var KEY = 'tabbed-explainer:picks:' + page + ':' + (meta.round || 1);
+  var picks = $$('select.pick', panel), statusEl = document.getElementById('copy-status');
+  var tab = document.getElementById('tab-decisions');
+  if (tab && !tab.querySelector('.tabbadge')) { var badge = document.createElement('span'); badge.className = 'tabbadge'; badge.textContent = 'Decide here'; tab.appendChild(badge); }
+  function header() { return '[decisions ' + page + ' · rev ' + meta.rev + ' · updated ' + meta.updated + ']'; }
+  function build() {
+    var parts = [], missing = 0, store = {};
+    picks.forEach(function (s) {
+      var id = s.getAttribute('data-issue'); store[id] = s.value;
+      if (!s.value) { missing++; return; }
+      parts.push(id + ':' + (s.value === 'other' ? 'other (…describe)' : s.value));
+    });
+    replyEl.textContent = parts.length ? header() + ' ' + parts.join(' ') + (missing ? '   (' + missing + ' still open)' : '') : 'Pick an option on the Decisions tab';
+    try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) {}
+  }
+  var saved = null; try { saved = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) {}
+  if (!saved || typeof saved !== 'object') saved = {};
+  picks.forEach(function (s) {
+    var v = saved[s.getAttribute('data-issue')];
+    if (typeof v === 'string') s.value = v; else if (s.hasAttribute('data-rec')) s.value = s.getAttribute('data-rec');
+    s.addEventListener('change', build);
+  });
+  $$('.userec', panel).forEach(function (b) {
+    b.addEventListener('click', function () { picks.forEach(function (s) { if (s.hasAttribute('data-rec')) s.value = s.getAttribute('data-rec'); }); build(); });
+  });
+  document.getElementById('copy').addEventListener('click', function () {
+    function selectFallback() {
+      var range = document.createRange(); range.selectNodeContents(replyEl);
+      var sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(range);
+      statusEl.textContent = 'Selected: press Ctrl/Cmd+C';
+    }
+    try { navigator.clipboard.writeText(replyEl.textContent).then(function () { statusEl.textContent = 'Copied'; }, selectFallback); } catch (e) { selectFallback(); }
+  });
+  var which = document.getElementById('reply-tab'); if (which) which.textContent = 'Decisions · rev ' + meta.rev;
+  build();
 })();
 
 /* Hover text for any element with data-tip (chart marks, cells, nodes). */

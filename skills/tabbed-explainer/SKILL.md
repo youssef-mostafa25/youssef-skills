@@ -1,6 +1,6 @@
 ---
 name: tabbed-explainer
-description: Use when the user asks for an HTML artifact, page, explainer, report, write-up, overview or visual summary to read or share, such as "make an artifact explaining X", "put this in a page for the team", "tabbed explainer", "design artifact", "visualise this", or when findings, a plan, numbers or an architecture would be clearer as a page than as terminal text. Not for the merge review page of integration-assistant or the status board of plan-build-board, which have their own templates.
+description: Use when the user asks for an HTML artifact, page, explainer, report, write-up, overview or visual summary to read or share, such as "make an artifact explaining X", "put this in a page for the team", "tabbed explainer", "design artifact", "visualise this", or when findings, a plan, numbers or an architecture would be clearer as a page than as terminal text. Also use when the user has choices to make or questions to answer and wants them on a page ("put your questions in an artifact", "let me pick my choices"): the page gets a Decisions tab with pickers that build a copyable reply. Not for the merge review page of integration-assistant or the status board of plan-build-board, which have their own templates.
 ---
 
 # tabbed-explainer
@@ -37,11 +37,11 @@ in this order:
      ("All rerankers sit 2 s left of the LLM ranker, and 6–14 points lower"), not the
      point box again;
    - long detail as tables or lists under the visual, not above it.
-4. **A choice, when the page has one.** When the reader has to decide something, that
-   gets its own tab: the options side by side (an options table or the `outcome-grid`
-   visual), **your recommendation stated plainly with the reason**, and what happens
-   after each choice. Laying the options out "neutrally" with no recommendation is not
-   enough.
+4. **Decisions, when the reader has to choose.** Every choice goes on one **Decisions**
+   tab, the last tab, with a picker per decision that starts on your recommendation and a
+   reply bar the reader copies back to you. See *Decisions* below. Laying options out
+   "neutrally" with no recommendation, or asking the questions in the terminal instead, is
+   not enough.
 
 ## Choosing the visual
 
@@ -94,6 +94,114 @@ Rules for the visuals:
   a snippet on one page gets a new id prefix everywhere (`dep-1` → `dep-2`, including ids
   inside the script).
 
+## Decisions
+
+The same decision process as integration-assistant's merge review: all the questions
+asked at once on one page, each explained first, each with a recommendation the picker
+starts on, and nothing acted on until the reply comes back and the user says go.
+
+**Explain first, then ask.** The tabs before Decisions are the explanation: the picture,
+how the pieces connect, the terms. The Decisions tab is the batch of questions. Each card
+must still stand on its own, so no question sends the reader back to the code or to
+another tab to understand it.
+
+### Write each decision
+
+One decision (`D1`, `D2`, …) covers everything settled by the same choice. Something with
+only one sensible answer is not a decision: it goes in the *Settled already* table. Write
+each card like this before building the page:
+
+```
+### D<n>: <decision title in plain words>
+
+The point: <one or two sentences: what you are choosing, before any detail>
+What happens today: <current behaviour, with file:line references or the real value>
+What the answer changes: <what each option does to that same example; what is lost or risked>
+Example: <the real code, request, row or sequence; an invented one is labelled "Illustration">
+Visual: <a slug from the kit when the answer changes a chain of steps or a before/after,
+         e.g. today-after, pipeline, outcome-grid, case-timelines; otherwise none>
+
+Options:
+  1) <what you do> — <what you get> — risk: <…> — effort: S | M | L
+  2) <…>
+  Other — describe your approach
+
+Recommendation: option <n>, because <reason>
+```
+
+Rules for options:
+
+- At least two concrete options wherever a real choice exists, numbered so the reader can
+  answer with a number. Never bare letters.
+- Always a free-form **Other** (the picker's `Other` value, not a numbered option).
+- Concrete: say what code or behaviour results ("drop it → chats summarised before June
+  show no summary"), not "keep version A".
+- Every card has a recommendation with its reason, marked in its options table. The
+  reader still makes every call: nothing is done until they send the reply and say go.
+- Order the cards so the one that unblocks the most comes first. Define every term a card
+  uses, on the card or in the tab's *Words used here* glossary.
+
+### Build the tab
+
+Fill the template's Decisions block, in this order: **Recommendations at a glance** (`#`,
+Decision, Recommended, Effort, Risk) with the "Reset to recommendations" button; the
+optional glossary; **the decision cards** (`id="decision-D<n>"`: the point, What happens
+today, What the answer changes, Example, the visual, the options table with `class="rec"`
+and a ✓ on the recommended row, then the recommendation box with the picker); the optional
+**Settled already** table; and **What happens after you decide** (one point box; a
+`pipeline` visual when the follow-on work has several steps). Link to a card from any tab
+with `<a href="#decision-D2" data-goto="decisions">D2</a>`.
+
+**The picker and reply contract (don't change it):**
+
+- Each card has `<select class="pick" data-issue="D<n>" data-rec="<recommended value>">`
+  with `—` (empty value), one option per numbered row, and `Other` (`value="other"`). Only
+  the Decisions tab has pickers. Set `data-rec` on every one.
+- `#page-meta` holds `page` (a short slug), `rev`, `round` and `updated`. On the first
+  publish `rev` is 1. **On every republish, increment `rev` and set `updated`** (UTC,
+  `YYYY-MM-DD HH:MM UTC`), and remember the `rev` you published. Bump `round` only when the
+  decisions are rebuilt so old picks no longer mean the same thing (options renumbered, a
+  card replaced): every picker then starts again from its recommendation.
+- The script starts every picker on its `data-rec` (a saved pick wins), so the bar holds a
+  complete reply on first load. The copied reply is a header and the picks:
+
+  ```
+  [decisions context-search · rev 3 · updated 2026-11-30 14:05 UTC] D1:1 D2:2 D3:other (…describe)
+  ```
+
+### In the terminal
+
+The point in one or two lines, then one line per decision (D-number, title, recommended
+option), then the link. Say that every choice is on the Decisions tab, that its pickers
+start on the recommendations and build the reply (copy it as is, or change any pick first),
+and that the reader can also type it by hand, for example `D1:1 D2:2`. Say that nothing is
+done until they reply.
+
+### Gather the answers
+
+The user may answer everything at once, discuss a decision further (be ready with more
+code, a deeper example, another visual), or change an earlier answer: keep a running list
+and allow revision at any point. When a decision changes, edit the same file, bump `rev`
+(and `round` if old picks no longer apply) and republish to the same URL.
+
+**When a reply starts with a `[decisions … rev N …]` header**, check it before using the
+picks:
+
+1. Re-read the live page with the `Artifact` tool (`action: "read"`) and take `rev` from
+   its `#page-meta`.
+2. If the live `rev` is higher than the one you last published, the page was updated in
+   another session. Find what changed, take it into account, and tell the user before
+   acting.
+3. If the header's `rev` doesn't match the live `rev`, the user picked on an older version.
+   Say which decisions changed since then and ask them to re-pick on the live tab, or to
+   confirm their picks still apply.
+4. Only when the header's `rev`, the live `rev` and the one you published all match,
+   record the picks as given.
+
+When every decision has a pick, **show a summary table** (decision, pick, what will be
+done) and ask for explicit go-ahead before acting on it, unless the reply itself already
+says go.
+
 ## Build and publish
 
 1. Make one `Artifact` call with `action: "quickstart"` and `intent: "other"`. The template
@@ -101,14 +209,17 @@ Rules for the visuals:
 2. Copy `page-template.html` to the scratchpad as `<topic>.html`. Keep its `<style>` and
    `<script>` blocks exactly as they are. Fill the header, one tab button and one panel
    per tab, and paste each chosen snippet (its `<figure>` and its `<script>`) into its
-   section. Delete the template's HTML comments.
+   section. With decisions, fill the Decisions tab, `#page-meta` and the reply bar;
+   without, delete all three. Delete the template's HTML comments.
 3. Check that no `{{` is left, every `id` is unique, every name in a `data-goto-node`
    exists as a `data-node`, and every `DATA` object holds only values from your material.
+   With decisions: every card's picker has a `data-rec` that is one of its options, the
+   ✓ row matches it, and the glance table lists every card.
 4. Publish with the `Artifact` tool: a 2–4 word `<title>` that names the subject, a
    one-sentence `description`, and an `icon`. To change it later, edit the same file and
    publish again (no `icon`).
 5. In the terminal: the point in one or two lines, the tabs in one line, the link. The
-   detail lives on the page.
+   detail lives on the page. With decisions, follow *Decisions → In the terminal*.
 
 ## Red flags: stop and fix
 
@@ -118,6 +229,11 @@ Rules for the visuals:
 | Put headline numbers in tiles | Put them in the lede sentence; add bars if they have a limit. |
 | Draw a static dependency or architecture diagram | Use `dependency-graph` or another focus-wired slug. |
 | Swap a listed visual because labels collide | Keep it; label a few points, `data-tip` the rest. |
-| Present a decision without saying which option you'd take | State the recommendation and the reason. |
+| Present a decision without saying which option you'd take | State the recommendation and the reason; the picker starts on it. |
+| Ask the questions in the terminal, or with a question tool, when the page exists | Put them on the Decisions tab; the terminal lists the D-index and the link. |
+| Put pickers on a tab other than Decisions | One Decisions tab, last, holds every picker. |
+| Republish without bumping `rev` | Bump `rev` and `updated` on every publish. |
+| Act on a pasted reply straight away | Check its `rev` against the live page, show the summary table, wait for go. |
+| Use Mermaid for a card's flow, as the merge review does | A kit visual (`today-after`, `pipeline`, `outcome-grid`). |
 | Use Mermaid for a flow | `pipeline` or `sequence-phased`. |
 | Explain how something works without an example | Add the real request, query, row or scenario; label an invented one "Illustration". |
