@@ -1,0 +1,168 @@
+<title>__PAGE_TITLE__</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@700;800&family=Red+Hat+Text:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a record to pick from for a performance review
+   IDEA a tabbed logbook: one tab per piece of work (a PR, a stack, a set of PRs, a PoC, a benchmark, a design)
+   PICTURE the overview's timeline: every item as a row at true time scale, each merged PR a tick, each milestone a dot
+   COLOUR plain dark grey ground, white ink, one colour per area (from DATA.areas)
+   TYPE Red Hat Display 800 + Red Hat Text
+   LAYOUT header with figures; horizontal wrapped tabs grouped by month; the open tab below */
+:root{color-scheme:dark;--bg:#151515;--panel:#1e1e1e;--panel2:#252525;--line:#323232;--ink:#ececec;--mute:#a3a3a3;--run:#ff8fc4}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 "Red Hat Text",system-ui,sans-serif;margin:0;overflow-x:clip}
+a{color:inherit}
+code{font-size:.9em;background:var(--panel2);padding:1px 5px;border-radius:4px}
+.band{padding-block:clamp(22px,3vw,44px);padding-left:max(4vw,16px,env(safe-area-inset-left,0px));padding-right:max(4vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1320px;margin:0 auto}
+h1,h2,h3{font-family:"Red Hat Display",sans-serif;letter-spacing:-.02em;line-height:1.1;margin:0}
+h1{font-size:clamp(32px,4.2vw,48px);font-weight:800}
+h2{font-size:clamp(24px,2.6vw,32px);font-weight:800}
+h3{font-size:17px;font-weight:700;margin:22px 0 8px}
+.lede{color:var(--mute);max-width:70ch;margin:10px 0 0;font-size:17px}
+.top{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:28px;align-items:end}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(8em,1fr));gap:10px}
+.fig1{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:11px 14px}
+.fig1 b{display:block;font:800 clamp(22px,2.6vw,30px)/1.1 "Red Hat Display",sans-serif;white-space:nowrap}
+.fig1 span{color:var(--mute);font-size:13px}
+nav{display:grid;gap:8px;margin-bottom:18px}
+nav .g{display:grid;grid-template-columns:64px minmax(0,1fr);gap:10px;align-items:start}
+nav .grp{font-size:13px;color:var(--mute);font-weight:600;padding-top:8px}
+nav .tabs{display:flex;flex-wrap:wrap;gap:6px}
+nav a{display:inline-flex;gap:7px;align-items:center;text-decoration:none;padding:6px 11px;border:1px solid var(--line);border-radius:8px;background:var(--panel);font-size:14px;line-height:1.3;color:var(--mute)}
+nav a:hover{color:var(--ink);border-color:color-mix(in srgb,var(--c,var(--ink)) 50%,var(--line))}
+nav a[aria-current=true]{color:var(--ink);background:var(--panel2);border-color:var(--c,var(--ink));box-shadow:inset 0 -3px 0 var(--c,var(--ink))}
+nav a i{flex:none;width:8px;height:8px;border-radius:50%;background:var(--c,var(--ink))}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:clamp(18px,2.4vw,30px);border-top:4px solid var(--c,var(--line))}
+.meta{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 4px}
+.chip{font-size:13px;border:1px solid var(--line);background:var(--panel2);border-radius:999px;padding:2px 10px;white-space:nowrap;color:var(--mute)}
+.chip.k{color:var(--ink);border-color:color-mix(in srgb,var(--c) 60%,var(--line))}
+.chip.run{color:#151515;background:var(--run);border-color:var(--run);font-weight:600}
+.sum{font-size:17px;max-width:75ch;margin:14px 0 0}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px 28px}
+ul{margin:0;padding-left:18px}
+li{margin-bottom:7px}
+li b{font-weight:600}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px;margin-top:4px}
+th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--mute);font-weight:600}
+td.n{white-space:nowrap;font-variant-numeric:tabular-nums}
+.add{color:#7fd6a4}.del{color:#e8786c}
+.note{color:var(--mute);font-size:13px;margin-top:10px}
+.tl .hd,.tl .row{display:grid;grid-template-columns:minmax(150px,250px) minmax(0,1fr);gap:12px;align-items:center}
+.axis{position:relative;height:40px}
+.mo{position:absolute;top:0;bottom:0;border-left:1px solid var(--line);padding-left:6px;font-size:13px;color:var(--mute)}
+.mo i{display:block;font-style:normal;color:var(--ink);font-weight:600}
+.tl .row{padding-block:3px;text-decoration:none;border-radius:6px}
+.tl .row:hover{background:var(--panel2)}
+.tl .nm{font-size:13px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.track{position:relative;height:20px}
+.gl{position:absolute;top:-4px;bottom:-4px;border-left:1px solid color-mix(in srgb,var(--line) 55%,transparent)}
+.bar{position:absolute;top:6px;height:8px;border-radius:4px;opacity:.4}
+.bar.run{opacity:.85;background-image:repeating-linear-gradient(45deg,transparent 0 4px,rgba(0,0,0,.35) 4px 8px)!important}
+.tick{position:absolute;top:2px;width:3px;height:16px;border-radius:2px;transform:translateX(-1px)}
+.dot{position:absolute;top:4px;width:12px;height:12px;border-radius:50%;border:2px solid var(--panel);transform:translateX(-6px)}
+.tl .sec{font-size:13px;color:var(--mute);font-weight:600;padding:12px 0 4px}
+.legend{display:flex;flex-wrap:wrap;gap:14px;margin-top:14px;font-size:13px;color:var(--mute)}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:10px;height:10px;border-radius:50%;background:var(--c)}
+@media(max-width:1000px){.top{grid-template-columns:minmax(0,1fr)}.cols{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){nav .g{grid-template-columns:minmax(0,1fr);gap:4px}nav .grp{padding-top:4px}nav a{font-size:13px;padding:5px 9px}.tl .hd,.tl .row{grid-template-columns:minmax(0,1fr);gap:2px}.tl .hd>div:first-child{display:none}.mo{font-size:12px}table{font-size:13px}th,td{padding:6px 4px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--line)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:2px 0}.stack td::before{content:attr(data-l);color:var(--mute)}}
+</style>
+
+<section class="band"><div class="wrap top">
+  <div>
+    <h1 id="title"></h1>
+    <p class="lede" id="lede"></p>
+  </div>
+  <div class="figs" id="figs"></div>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap">
+  <nav id="nav" aria-label="Work items"></nav>
+  <main><div class="panel" id="panel"></div></main>
+</div></section>
+
+<script>
+{
+// Filled in by scripts/build.mjs. The schema is in SKILL.md. Text fields in sum/did/why
+// may hold <b> and <code>; every other value is escaped.
+const DATA=/*__DATA__*/null;
+const panel=document.getElementById('panel');
+if(!DATA){panel.textContent='No data: build this page with scripts/build.mjs.';}
+else{
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ms=d=>{const [y,m,dd]=d.split('-').map(Number);return Date.UTC(y,m-1,dd);};
+const T0=ms(DATA.from),T1=ms(DATA.to)+864e5;
+const pos=d=>Math.max(0,Math.min(100,(ms(d)-T0)/(T1-T0)*100));
+const day=d=>new Date(d+'T00:00:00Z').toLocaleDateString('en-GB',{day:'numeric',month:'short',timeZone:'UTC'});
+const k=n=>n>=1000?(n/1000).toFixed(n>=10000?0:1)+'k':String(n);
+const PALETTE=['#5b8cf0','#4fc1c6','#f4a640','#e8584a','#7fd6a4','#c08cff','#f7e463','#ff8fc4'];
+const AREA={};Object.entries(DATA.areas).forEach(([a,v],i)=>{AREA[a]=v.label;document.documentElement.style.setProperty('--'+a,v.color||PALETTE[i%PALETTE.length]);});
+
+const key=p=>(p.repo&&p.repo!==DATA.repo?p.repo+'#':'')+p.n;
+const PR=Object.fromEntries(DATA.prs.map(p=>[key(p),p]));
+const url=p=>`https://github.com/${p.repo||DATA.repo}/pull/${p.n}`;
+const label=p=>(p.repo&&p.repo!==DATA.repo?p.repo.split('/').pop():'')+'#'+p.n;
+const lastDay=DATA.to;
+
+const I=DATA.items.map(it=>{const ps=it.prs.map(r=>PR[String(r)]);return {...it,ps,s:it.from||ps.map(p=>p.created).sort()[0],e:ps.map(p=>p.merged||lastDay).sort().pop(),a:ps.reduce((x,p)=>x+p.add,0),d:ps.reduce((x,p)=>x+p.del,0)};});
+const N=(DATA.other||[]).map(n=>({...n,prs:[],ps:[],shape:n.kind+' · '+n.status}));
+const X=DATA.ongoing||[];
+const W2=[...I,...N].sort((a,b)=>a.e.localeCompare(b.e)||a.s.localeCompare(b.s));
+const merged=DATA.prs.filter(p=>p.merged);
+const COUNTS={items:W2.length,merged:merged.length,open:DATA.prs.length-merged.length,running:N.filter(n=>n.running).length};
+const fill=s=>String(s).replace(/\{(\w+)\}/g,(m,w)=>w in COUNTS?COUNTS[w]:m);
+
+document.getElementById('title').textContent=DATA.title;
+document.getElementById('lede').textContent=DATA.lede;
+document.getElementById('figs').innerHTML=DATA.figures.map(f=>`<div class="fig1"><b>${esc(fill(f.value))}</b><span>${esc(fill(f.label))}</span></div>`).join('');
+
+// month columns between from and to
+const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const WORDS=['No','One','Two','Three','Four','Five','Six','Seven','Eight','Nine','Ten','Eleven','Twelve'];
+const months=[];{const d=new Date(T0);d.setUTCDate(1);while(d.getTime()<T1){const iso=d.toISOString().slice(0,10);months.push([MON[d.getUTCMonth()]+(new Date(T0).getUTCFullYear()!==new Date(T1-864e5).getUTCFullYear()?' '+String(d.getUTCFullYear()).slice(2):''),iso.slice(0,7),iso]);d.setUTCMonth(d.getUTCMonth()+1);}}
+const all=[{id:'overview',area:'',name:'Overview',shape:'Timeline of everything'},...W2,...X];
+const byId=Object.fromEntries(all.map(x=>[x.id,x]));
+
+const groups=[['Start',[all[0]]],...months.map(([n,ym])=>[n,W2.filter(i=>i.e.slice(0,7)===ym)]).filter(g=>g[1].length),...(X.length?[['Ongoing',X]]:[])];
+const nav=document.getElementById('nav');
+nav.innerHTML=groups.map(([g,items])=>`<div class="g"><div class="grp">${esc(g)}</div><div class="tabs">`+items.map(it=>`<a href="#${esc(it.id)}" data-id="${esc(it.id)}" title="${esc(it.shape)}" style="--c:var(--${it.area||'ink'})"><i></i>${esc(it.name)}${it.running?' ●':''}</a>`).join('')+`</div></div>`).join('');
+
+const grid=months.map(m=>`<div class="gl" style="left:${pos(m[2])}%"></div>`).join('');
+const axis=`<div class="hd"><div></div><div class="axis">${months.map(([n,ym,iso])=>`<div class="mo" style="left:${pos(iso)}%"><i>${esc(n)}</i>${merged.filter(p=>p.merged.slice(0,7)===ym).length} PRs</div>`).join('')}</div></div>`;
+const tlRow=it=>{
+  const marks=it.ev?it.ev.map(d=>`<div class="dot" style="left:${pos(d)}%;background:var(--${it.area})"></div>`).join(''):it.ps.filter(p=>p.merged).map(p=>`<div class="tick" title="${esc(label(p))}" style="left:${pos(p.merged)}%;background:var(--${it.area})"></div>`).join('');
+  const bar=it.s?`<div class="bar${it.running?' run':''}" style="left:${pos(it.s)}%;width:${Math.max(.8,pos(it.e)-pos(it.s))}%;background:var(--${it.area})"></div>`:'';
+  return `<a class="row" href="#${esc(it.id)}"><div class="nm" title="${esc(it.name)}">${esc(it.name)}${it.running?' ●':''}</div><div class="track">${grid}${bar}${marks}</div></a>`;};
+
+function overview(){
+  const ong=X.filter(x=>x.ev&&x.ev.length);
+  return `<h2>${WORDS[months.length]||months.length} month${months.length===1?'':'s'}, ${W2.length} pieces of work</h2>
+  <p class="sum">Each row is one tab: a PR, a stack, a set of PRs, a PoC, a prototype, a benchmark or a design. The faint band is when the work ran; a tick is a merged PR, a dot a milestone without a PR.${COUNTS.running?' ● marks work running now.':''} Click a row to open it.</p>
+  <div class="tl" style="margin-top:18px">${axis}${W2.map(tlRow).join('')}${ong.length?`<div class="sec">Ongoing</div>${ong.map(tlRow).join('')}`:''}</div>
+  <div class="legend">${Object.entries(AREA).map(([a,n])=>`<span style="--c:var(--${a})"><i></i>${esc(n)}</span>`).join('')}</div>
+  <p class="note">${esc(DATA.sources)}</p>`;
+}
+function item(it){
+  const ps=it.ps||[];
+  const meta=[`<span class="chip k">${esc(it.kind||it.shape)}</span>`,`<span class="chip">${esc(AREA[it.area])}</span>`];
+  if(it.kind)meta.push(`<span class="chip${it.running?' run':''}">${esc(it.status)}</span>`,`<span class="chip">${it.s===it.e?day(it.s):day(it.s)+' – '+day(it.e)}</span>`);
+  if(ps.length)meta.push(`<span class="chip">${day(it.s)} – ${day(it.e)}</span>`,`<span class="chip"><span class="add">+${k(it.a)}</span> / <span class="del">−${k(it.d)}</span></span>`);
+  const list=(h,xs)=>xs&&xs.length?`<div><h3>${h}</h3><ul>${xs.map(x=>`<li>${x}</li>`).join('')}</ul></div>`:'';
+  const table=ps.length?`<h3>PRs</h3><div class="scroll"><table class="stack"><thead><tr><th>PR</th><th>Title</th><th>Opened</th><th>Merged</th><th>Lines</th></tr></thead><tbody>${ps.map(p=>`<tr><td class="n" data-l="PR"><a href="${esc(url(p))}">${esc(label(p))}</a></td><td data-l="Title">${esc(p.title)}</td><td class="n" data-l="Opened">${day(p.created)}</td><td class="n" data-l="Merged">${p.merged?day(p.merged):'open'}</td><td class="n" data-l="Lines"><span class="add">+${k(p.add)}</span> <span class="del">−${k(p.del)}</span></td></tr>`).join('')}</tbody></table></div>`:'';
+  return `<h2>${esc(it.name)}</h2><div class="meta">${meta.join('')}</div><p class="sum">${it.sum}</p><div class="cols">${list('What you did',it.did)}${list('Why it mattered',it.why)}</div>${table}`;
+}
+function show(){
+  const id=(location.hash||'').slice(1);const it=byId[id]||byId.overview;
+  panel.style.setProperty('--c',it.area?`var(--${it.area})`:'var(--line)');
+  panel.innerHTML=it.id==='overview'?overview():item(it);
+  nav.querySelectorAll('a').forEach(a=>a.setAttribute('aria-current',a.dataset.id===it.id?'true':'false'));
+}
+window.addEventListener('hashchange',show);
+show();
+}
+}
+</script>

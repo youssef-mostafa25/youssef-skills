@@ -1,0 +1,59 @@
+{
+  "pageTitle": "Work since March",
+  "title": "What I did, March to May 2026",
+  "lede": "One tab per piece of work: a PR, a stack, a set of PRs, a PoC, a benchmark or a design. Mostly the checkout service, plus the research and measurement around it. (Made-up example.)",
+  "from": "2026-03-01",
+  "to": "2026-05-31",
+  "repo": "example-org/shop",
+  "sources": "Sources: git history (your email only), your PRs on example-org/shop since 1 March, and notes from our sessions. Line counts are PR diffs. This data is made up.",
+  "figures": [
+    { "value": "{merged}", "label": "PRs merged, {open} open" },
+    { "value": "{items}", "label": "pieces of work, one tab each" },
+    { "value": "{running}", "label": "PoC running now" }
+  ],
+  "areas": {
+    "checkout": { "label": "Checkout" },
+    "platform": { "label": "Platform" },
+    "poc": { "label": "PoCs and prototypes", "color": "#ff8fc4" },
+    "qa": { "label": "Measurement", "color": "#f7e463" }
+  },
+  "prs": [
+    { "n": 210, "created": "2026-03-04", "merged": "2026-03-06", "add": 420, "del": 88, "title": "Retry card payments once on a network timeout" },
+    { "n": 231, "created": "2026-03-20", "merged": "2026-04-02", "add": 1310, "del": 140, "title": "Saved carts: schema and API (1/3)" },
+    { "n": 232, "created": "2026-03-22", "merged": "2026-04-02", "add": 980, "del": 35, "title": "Saved carts: restore on sign-in (2/3)" },
+    { "n": 236, "created": "2026-03-27", "merged": "2026-04-03", "add": 760, "del": 210, "title": "Saved carts: web UI (3/3)" },
+    { "n": 250, "created": "2026-04-15", "merged": "2026-04-16", "add": 95, "del": 12, "title": "Cap order-history page size" },
+    { "n": 252, "created": "2026-04-16", "merged": "2026-04-18", "add": 140, "del": 60, "title": "Stop logging full card tokens" },
+    { "n": 268, "created": "2026-05-25", "merged": "", "add": 55, "del": 9, "title": "Raise the worker pool after the load test" }
+  ],
+  "items": [
+    { "id": "payment-retry", "area": "checkout", "name": "Payment retry on timeout", "shape": "1 PR", "prs": [210],
+      "sum": "Card payments that timed out on the network failed outright; they now retry once.",
+      "did": ["<b>One safe retry</b> with the same idempotency key, so a customer is never charged twice."],
+      "why": ["Failed checkouts from timeouts fell from 1.2% to 0.3% in the first week."] },
+    { "id": "saved-carts", "area": "checkout", "name": "Saved carts", "shape": "Stack of 3", "prs": [231, 232, 236], "from": "2026-03-16",
+      "sum": "Carts survive signing out and switching devices.",
+      "did": ["<b>Schema and API</b> for saved carts (#231).", "<b>Restore on sign-in</b>, merging a guest cart into the saved one (#232).", "<b>Web UI</b> for the restored cart (#236)."],
+      "why": [] },
+    { "id": "order-history-fixes", "area": "platform", "name": "Order history fixes", "shape": "2 independent PRs", "prs": [250, 252],
+      "sum": "Two fixes found in the April incident review.",
+      "did": ["<b>Page size capped</b> so one request cannot read every order (#250).", "<b>Card tokens</b> no longer written to logs (#252)."],
+      "why": ["Closed both incident follow-ups."] },
+    { "id": "worker-pool", "area": "platform", "name": "Worker pool size", "shape": "1 PR, open", "prs": [268],
+      "sum": "Raise the worker pool to the size the load test showed.", "did": ["<b>Pool raised</b> from 8 to 16 workers."], "why": [] }
+  ],
+  "other": [
+    { "id": "search-poc", "area": "poc", "kind": "PoC", "status": "Running now", "running": true, "name": "Product search PoC",
+      "s": "2026-05-12", "e": "2026-05-31", "ev": ["2026-05-12", "2026-05-26"],
+      "sum": "Compares today's keyword search with a vector search on the same 200 queries.",
+      "did": ["<b>Done</b>: query set and harness, vector index built.", "<b>Left</b>: the side-by-side run and the write-up."], "why": [] },
+    { "id": "load-test", "area": "qa", "kind": "Benchmark", "status": "Done", "name": "Checkout load test",
+      "s": "2026-05-18", "e": "2026-05-22", "ev": ["2026-05-22"],
+      "sum": "Measured checkout under three times peak traffic.",
+      "did": ["<b>Found the ceiling</b> at 2.4× peak, set by the worker pool."], "why": ["Led to the worker pool change (#268)."] }
+  ],
+  "ongoing": [
+    { "id": "teamwork", "area": "platform", "name": "Working with others", "shape": "Not PRs",
+      "sum": "How the work was shared and reviewed.", "did": ["Reviewed the payments team's refund PRs each week."], "why": [] }
+  ]
+}
