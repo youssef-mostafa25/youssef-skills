@@ -1,9 +1,9 @@
 ---
-name: range-recap
+name: resolution
 description: Use when the user asks what they did over a period of time, for a performance review, self-review, appraisal, promotion case, brag document or year-end summary, such as "everything I've done since July", "what did I work on this quarter", "my work between March and June", "recap my last six months". Also use to update an existing recap page with newer work.
 ---
 
-# range-recap
+# resolution
 
 Build one page that lists **everything the user did between two dates**, one tab per
 piece of work. A piece of work is whatever was built or found as one thing: a single PR,

@@ -28,7 +28,7 @@ To update later:
 | [handoff](skills/handoff/README.md) | Save where you are in a git-ignored `.handoffs/` folder, so another session can pick it up. | "write a handoff" |
 | [debug-log-sink](skills/debug-log-sink/README.md) | Collect debug logs from processes whose output you can't see, then clean up every trace. | "I can't see the worker's logs" |
 | [tabbed-explainer](skills/tabbed-explainer/README.md) | Get a tabbed HTML page that explains a subject plainly, with hand-picked visuals and diagrams you can hover to follow what depends on what. When you have choices to make, a Decisions tab asks them all at once, with pickers that start on the recommendation and build your reply. | "make an artifact explaining X", "put this in a page for the team", "put your questions in a page" |
-| [range-recap](skills/range-recap/README.md) | Get everything you did between two dates on one page, one tab per PR, stack, PoC, benchmark or design, ready for a performance review. | "everything I've done since July", "recap my quarter" |
+| [resolution](skills/resolution/README.md) | Get everything you did between two dates on one page, one tab per PR, stack, PoC, benchmark or design, ready for a performance review. | "everything I've done since July", "recap my quarter" |
 | [sha3bolly](skills/sha3bolly/README.md) | Get explanations in plain words, with a real example and a flowchart. | "I don't understand", "explain again" |
 
 ## How they fit together

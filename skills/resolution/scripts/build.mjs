@@ -1,4 +1,4 @@
-// Builds a range-recap page: checks the data file, injects it into template.html,
+// Builds a resolution page: checks the data file, injects it into template.html,
 // and writes the page to publish.
 //
 //   node scripts/build.mjs <data.json> <out.html>
@@ -80,7 +80,7 @@ for (const x of data.ongoing || []) {
 for (const [ref, p] of prs) if (!claimed.has(ref)) warn.push(`${ref} (${p.merged ? 'merged' : 'open'}) "${p.title}" is in no tab`);
 
 if (errors.length) {
-  console.error(`range-recap: ${errors.length} problem(s) in ${dataPath}:\n- ` + errors.join('\n- '));
+  console.error(`resolution: ${errors.length} problem(s) in ${dataPath}:\n- ` + errors.join('\n- '));
   process.exit(1);
 }
 const json = JSON.stringify(data).replace(/</g, '\\u003c');
@@ -88,5 +88,5 @@ const titleEsc = data.pageTitle.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&l
 const page = template.replace('__PAGE_TITLE__', titleEsc).replace('/*__DATA__*/null', json);
 writeFileSync(outPath, page);
 const items = (data.items || []).length + (data.other || []).length;
-console.log(`range-recap: wrote ${outPath} — ${items} tabs (${(data.items || []).length} PR work, ${(data.other || []).length} other), ${(data.ongoing || []).length} ongoing, ${prs.size} PRs.`);
+console.log(`resolution: wrote ${outPath} — ${items} tabs (${(data.items || []).length} PR work, ${(data.other || []).length} other), ${(data.ongoing || []).length} ongoing, ${prs.size} PRs.`);
 if (warn.length) console.log(`warning: ${warn.length} PR(s) in no tab:\n- ` + warn.join('\n- '));

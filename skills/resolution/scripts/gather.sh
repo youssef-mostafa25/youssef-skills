@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Collects the raw facts for a range-recap page from one git repository: your PRs in
+# Collects the raw facts for a resolution page from one git repository: your PRs in
 # the range (opened or merged in it) and your commits per month, matched by EMAIL.
 #
 #   bash scripts/gather.sh <from YYYY-MM-DD> <to YYYY-MM-DD> [repo dir] [email]

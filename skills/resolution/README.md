@@ -1,4 +1,4 @@
-# range-recap
+# resolution
 
 Everything you did between two dates, on one page, for a performance review or any recap.
 Claude gathers your PRs and the work around them, then builds a page with one tab per piece
@@ -8,7 +8,7 @@ of work. You write the review; the page tells you what to write about.
 
 Ask for a recap of a period: "everything I've done since July", "what did I work on this
 quarter", "recap my work from March to June for my review". You can also call it by name,
-`/youssef-skills:range-recap`.
+`/youssef-skills:resolution`.
 
 ## What you get
 
