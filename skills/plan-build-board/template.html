@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <!-- TITLE: two to four words naming THIS board. Not "Board: explainer". -->
 <title>Plan Build Board</title>
-<meta name="skill-page" content="plan-build-board@2">
+<meta name="skill-page" content="plan-build-board@3">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700&family=Public+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap">
 <style>
   :root{
@@ -228,7 +228,8 @@
   .stack>li::before{content:"";position:absolute;left:10px;top:0;bottom:0;width:2px;background:var(--rule)}
   .stack>li:first-child::before{top:14px}
   .stack>li:last-child::before{bottom:auto;height:20px}
-  .stack>li::after{content:"";position:absolute;left:4px;top:14px;width:14px;height:14px;border-radius:50%;background:var(--panel);border:2px solid var(--ink-3)}
+  /* border-box keeps the dot 14px wide, centred on the 2px line at 11px: "*" doesn't reach ::after. */
+  .stack>li::after{content:"";position:absolute;left:4px;top:14px;width:14px;height:14px;box-sizing:border-box;border-radius:50%;background:var(--panel);border:2px solid var(--ink-3)}
   .stack>li.p-planned::after{border-color:var(--defer)}
   .stack>li.p-prog::after{border-color:var(--appr);background:var(--appr-wash)}
   .stack>li.p-ready::after{border-color:var(--plan);background:var(--plan-wash)}

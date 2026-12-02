@@ -19,7 +19,7 @@ import { readFileSync } from "node:fs";
 import vm from "node:vm";
 
 // The stamp the current template carries. Bump it with the template's stamp.
-const CURRENT = "plan-build-board@2";
+const CURRENT = "plan-build-board@3";
 
 const args = process.argv.slice(2);
 const isTemplate = args.includes("--template");

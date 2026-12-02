@@ -905,7 +905,7 @@ downstream is working from the wrong map.
 ### Page version
 
 Every board carries a version stamp on the line after its `<title>`:
-`<meta name="skill-page" content="plan-build-board@2">`. A board without one is version 1.
+`<meta name="skill-page" content="plan-build-board@3">`. A board without one is version 1.
 `check-board.mjs` holds the current stamp as `CURRENT` and fails a missing or different one
 (with `--by-hand`, an older stamp of this skill is only a warning).
 
@@ -913,6 +913,7 @@ Every board carries a version stamp on the line after its `<title>`:
 |---|---|---|---|
 | 1 | before 2026-12-02 | — | Hand-edited board: every row, chip, count and tally written in the HTML. |
 | 2 | 2026-12-02 | yes | One `BOARD` data block and body blocks; the script draws every tab, count, chip and tooltip. `check-board.mjs`. |
+| 3 | 2026-12-02 | — | The PR dot on the PRs tab sits centred on its chain line. |
 
 **Before editing an existing board**, read its stamp (none = version 1).
 
