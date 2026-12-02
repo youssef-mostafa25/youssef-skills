@@ -28,6 +28,11 @@ each tab ─ kind · dates · lines → summary → what you did | why it matter
 - **Facts, no ratings.** Every figure comes from a source; there is no review wording.
 - **Always the same page.** Claude fills a data file and builds it from the template, then
   checks that every PR in the range sits in exactly one tab.
+- **Versioned pages.** Each page records the template version it was built from. An older
+  recap is rebuilt from its data the next time you update it, and Claude tells you in one
+  line. It never asks whether to keep a recap by hand: the page is only ever built from data.
+- **Updates from any session.** Ask to add newer work to a recap and Claude reads the
+  published page, recovers its data, gathers the new dates and republishes at the same link.
 
 ## Files
 

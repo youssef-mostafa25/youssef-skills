@@ -35,7 +35,15 @@ panels ─ point box ─► example ─► visual ─► detail
   options with risk and effort), each picker starting on Claude's recommendation. The bar at
   the bottom builds your reply (`[decisions … rev 3 …] D1:1 D2:2`); copy it as is or change
   any pick first. Claude checks the reply's `rev` against the live page, shows a summary
-  table, and waits for your go before acting.
+  table, and waits for your go before acting. Each decision is written once, in one data
+  block, and the tab draws the summary table, the cards, the ✓ and the pickers from it, so
+  they can never disagree. `check-page.mjs` checks it before every publish, and the page
+  shows a red banner if anything is wrong.
+- **Old pages ask once, and only when it matters.** Each page records the template version
+  it was built from. When Claude next edits a page made before the data block that has a
+  Decisions tab, it asks once whether to update it or keep editing it by hand, and
+  remembers your answer. An old page with no Decisions tab is updated without asking: it
+  only gains the version stamp and the template's style and scripts.
 - Light and dark themes, and it works on a phone.
 
 ## What's inside
@@ -43,5 +51,6 @@ panels ─ point box ─► example ─► visual ─► detail
 | File | What it is |
 |---|---|
 | `SKILL.md` | The rules: page parts, which visual for which situation, build steps |
-| `page-template.html` | The page shell: theme tokens, tabs, tooltips and the focus behaviour |
+| `page-template.html` | The page shell: theme tokens, tabs, tooltips, the focus behaviour, and the Decisions data block and its renderer |
+| `check-page.mjs` | Checks a page before it is published: the version stamp, template placeholders left (code examples such as `{{ .Values.x }}` pass), and every problem in its decisions data |
 | `visuals/*.html` | One snippet per visual, with sample data to replace |

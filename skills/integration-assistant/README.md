@@ -23,6 +23,15 @@ Say things like:
    - **Combined:** the big picture and a conflict map.
    - **Issues:** every problem found, each with a real example from your code.
    - **Decisions:** the choices you need to make.
+
+   Everything on the page is drawn from one data block, so a decision, an issue or a count
+   is written once and matches on every tab. `check-review.mjs` (next to the skill) checks
+   that data before each publish, such as an issue pointing at a decision that doesn't
+   exist, or a critical issue no decision covers. The page shows the data's problems in a
+   red banner; the check also checks the file itself (the version stamp). Each page
+   carries a version; when Claude meets a page made by an older version of the skill, it
+   asks you once whether to rebuild it or keep editing it by hand, and remembers your
+   answer.
 3. **Your picks.** Each decision has options with a recommended one, and the page starts
    with every recommendation already picked. Change any you disagree with, press Copy,
    and paste the reply back. You can also type it yourself, for example

@@ -45,6 +45,39 @@ plan-build-board ──plans and tracks──> your PRs
 
 All of them explain things in the sha3bolly style.
 
+## Pages and their versions
+
+plan-build-board, integration-assistant, tabbed-explainer and resolution publish web pages.
+What is written once and drawn from data differs per skill:
+
+- **plan-build-board** and **integration-assistant**: the whole board or merge review is
+  drawn from one data block, checked by `check-board.mjs` / `check-review.mjs`.
+- **tabbed-explainer**: only the Decisions tab is drawn from its `DECISIONS` data block,
+  checked by `check-page.mjs`; the other tabs are written by hand.
+- **resolution**: the whole page is built from a data file by `scripts/build.mjs`, which
+  also checks the data.
+
+So a task, decision or count is written once and matches everywhere it shows, and the check
+catches mistakes before the page is published.
+
+Every page also carries the version of the skill that made it. Small template updates reach
+old pages on their own. When a release changes how pages are built (a **cutoff** version),
+Claude asks you once per old page whether to update it or keep editing it by hand, or you
+can say "by hand for every old page". Your answer goes in
+`~/.claude/youssef-skills/page-versions.md`, one line per answer, naming the cutoff it was
+given for:
+
+```
+- https://claude.ai/artifact/<id>: by-hand at <cutoff>   # <YYYY-MM-DD>
+- every-old-page: by-hand at <cutoff>   # <YYYY-MM-DD>   (replaces the section's "ask" line)
+```
+
+A line only covers its own cutoff, so the next cutoff asks once again. To undo one, delete
+the line and ask Claude to update the page. A page kept by hand gets a warning from its
+check, not a failure. resolution never asks: an old recap is always rebuilt from its data.
+The file also has a section for agent-qa, a private skill outside this plugin, whose
+benchmark dashboards follow the same rule.
+
 ## Your preferences
 
 How much Claude does on its own is your call, and each person sets their own. The first

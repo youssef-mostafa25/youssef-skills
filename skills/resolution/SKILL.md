@@ -67,8 +67,22 @@ a tab ──── kind chip · area · dates · lines → summary → What you 
    the user's work, and say so.
 7. **Publish.** Make one `Artifact` call with `action: "quickstart"` and `intent: "other"`,
    then publish the built file with a one-sentence `description` and the `icon` `chart`.
-   To update the page later, edit the data file, build again and publish the same file
-   path.
+   To change the page in the same session, edit the data file, build again and publish the
+   same file path.
+
+   **To update a recap with newer work**, from any session (the data file that built it
+   sat in an old scratchpad and is usually gone):
+   1. Read the page with `Artifact` `action: "read"` and its `url`, and take its stamp
+      (*Page version*).
+   2. Rebuild the data file from the page: the line that starts `const DATA=` holds the
+      data as JSON, up to its final `;`. `build.mjs` writes every `<` there as `\u003c`;
+      `JSON.parse` turns it back, so save the parsed object, not the raw text.
+   3. Set `to` to the new end date and run `gather.sh` for the new dates only (the day
+      after the old `to`, through the new one). Add the new PRs and work, and update
+      entries that moved on: an open PR now merged keeps its one `prs` entry, a PoC no
+      longer running loses `running: true`.
+   4. Build (step 6). The rebuilt page carries the current stamp.
+   5. Publish the built file with `url` set to the recap's URL, so the link stays the same.
 8. **In the terminal:** the link; the figures in one line; then what the user should check:
    name collisions left out, items that come only from notes (not git), line counts being
    raw diffs, and the sharing reminder (the page is private until they share it).
@@ -112,6 +126,39 @@ a tab ──── kind chip · area · dates · lines → summary → What you 
 - `example-data.json` is a complete small example. The repository is public: never commit
   a real recap's data file into it.
 
+## Page version
+
+Every page carries the template version it was built from, on the line under `<title>`:
+
+```html
+<meta name="skill-page" content="resolution@1">
+```
+
+A page without it is version 1. Building adds the stamp: `build.mjs` copies `template.html`
+as it is, stamp included, so a rebuilt page always carries the current version.
+
+| Version | Date | Cutoff | What changed |
+|---|---|---|---|
+| 1 | 2026-12-02 | — | Built from the data file by `scripts/build.mjs`; the page carries the `skill-page` stamp. Pages from before the stamp are the same build. |
+
+**Before updating an existing page**, read its stamp (none = version 1).
+
+- **Current:** update it as in step 7.
+- **Older, with no cutoff above it:** rebuild it from its data as in step 7, without asking.
+  A version that is not a cutoff never changes the data's shape, so the old data builds as
+  it is.
+- **Older, across a cutoff:** rebuild it too, without asking: move its data into the new
+  shape (that version's row says how), build, and tell the user in one line, such as "Your
+  recap was version 1; I rebuilt it from its data on version 2."
+
+resolution has no by-hand answer and never asks: its page is only ever built from data, so
+there is no old way to keep editing it. It never reads `page-versions.md`; its
+`## resolution` section there only says so.
+
+**Releasing a new version** (when changing this skill): bump the stamp in the template and
+add a row. Mark it a cutoff when the data's shape changes, and say in its row how old data
+moves into the new shape, since that is how an old page gets rebuilt.
+
 ## Common mistakes
 
 | Mistake | Instead |
@@ -122,5 +169,5 @@ a tab ──── kind chip · area · dates · lines → summary → What you 
 | Running work described as finished | `running: true`, "Running now", what is done and what is left |
 | A number from memory or a guess | Only figures read in a source |
 | Ratings, praise or review sentences | Facts only; the user writes the review |
-| Hand-editing the built HTML | Edit the data file and build again |
+| Hand-editing the built HTML | Edit the data file and build again; in a later session, rebuild the data file from the page first (step 7) |
 | A stack's collecting PR counted as extra work | Same tab as its stack, with the overlap noted |

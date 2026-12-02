@@ -2,11 +2,15 @@
   tabbed-explainer page template. Copy it to the scratchpad, keep the <style> and <script>
   blocks verbatim, and fill in only the content: the title, the header, one tab button and
   one panel per tab, and the visuals copied from the visuals/ folder. Delete every HTML comment and
-  any optional block you don't use. Check that no {{ remains before publishing.
-  A page that asks the reader to choose keeps the Decisions tab, #page-meta and the reply bar
-  (see SKILL.md, "Decisions"); every other page deletes all three.
+  any optional block you don't use. Replace every {{…}} placeholder before publishing.
+  A page that asks the reader to choose keeps the Decisions tab, the DECISIONS data block, its
+  renderer and the reply bar (see SKILL.md, "Decisions"); every other page deletes all four.
+  The Decisions tab is drawn from DECISIONS: edit the data, never the drawn markup.
+  Check before every publish: node <the skill's folder>/check-page.mjs <file>
+  Keep the skill-page stamp below <title>; it names the template version the page was built from.
 -->
 <title>{{PAGE_NAME}}</title>
+<meta name="skill-page" content="tabbed-explainer@2">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
@@ -178,6 +182,10 @@ body:has(.replybar) { padding-bottom: 132px; }
 .replybar button { font: inherit; font-size: 13px; font-weight: 600; padding: 7px 14px; border-radius: 6px; border: 0; background: var(--ink); color: var(--bg); cursor: pointer; }
 .replybar .status { font-size: 13px; color: var(--muted); min-width: 60px; }
 .replybar .whichtab { font-size: 12px; font-weight: 600; color: var(--muted); background: var(--sunk); border-radius: 999px; padding: 3px 10px; white-space: nowrap; }
+/* Shown only when the DECISIONS data has a problem; names each one. */
+.data-error { background: var(--bad-soft); border: 1px solid var(--bad); border-radius: 10px; padding: 13px 16px; font-family: var(--font-mono); font-size: 12.5px; color: var(--ink); }
+.data-error b { color: var(--bad); font-weight: 600; }
+.data-error ul { margin: 6px 0 0; padding-left: 18px; }
 
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; scroll-behavior: auto !important; } }
 </style>
@@ -188,12 +196,14 @@ body:has(.replybar) { padding-bottom: 132px; }
   <h1>{{THE PAGE'S QUESTION OR POINT}}</h1>
   <p class="lede">{{TWO LINES: the answer first, with the key numbers in the sentence}}</p>
 </header>
+<!-- With the Decisions tab: lists anything wrong with the DECISIONS data. Hidden when it is clean. -->
+<div class="data-error" id="decisions-error" role="alert" hidden></div>
 
 <!-- One button per tab, in reading order. data-tab is a short ASCII slug; it is also the #hash. -->
 <nav class="tablist" role="tablist" aria-label="Sections">
   <button type="button" role="tab" id="tab-{{slug}}" data-tab="{{slug}}" aria-controls="panel-{{slug}}">{{Tab name}}<small>{{what's inside, 2-4 words}}</small></button>
-  <!-- optional, only when the reader must choose: the Decisions tab, always last. The script adds its "Decide here" badge. -->
-  <button type="button" role="tab" id="tab-decisions" data-tab="decisions" aria-controls="panel-decisions">Decisions<small>{{N}} choices for you</small></button>
+  <!-- optional, only when the reader must choose: the Decisions tab, always last. The script draws its count and adds its "Decide here" badge. -->
+  <button type="button" role="tab" id="tab-decisions" data-tab="decisions" aria-controls="panel-decisions">Decisions<small id="decisions-count">choices for you</small></button>
 </nav>
 
 <!-- One panel per tab. -->
@@ -206,7 +216,8 @@ body:has(.replybar) { padding-bottom: 132px; }
 </div>
 
 <!-- ================= DECISIONS (optional; always the last tab, the only one with pickers) =================
-     Keep it, #page-meta and the .replybar together, or delete all three when the page asks nothing. -->
+     Keep this panel, the DECISIONS data block, its renderer and the .replybar together, or delete all
+     four when the page asks nothing. Everything in this panel is drawn from DECISIONS: never edit it here. -->
 <div role="tabpanel" id="panel-decisions" data-tab="decisions" aria-labelledby="tab-decisions">
   <section>
     <div class="section-head">
@@ -216,10 +227,7 @@ body:has(.replybar) { padding-bottom: 132px; }
     <div class="table-wrap">
       <table>
         <thead><tr><th>#</th><th>Decision</th><th>Recommended</th><th>Effort</th><th>Risk</th></tr></thead>
-        <tbody>
-          <!-- repeat: one row per decision card -->
-          <tr><td><a href="#decision-D1" data-goto="decisions">D1</a></td><td>{{Decision title}}</td><td>{{1 · short name of the option}}</td><td><span class="effort">{{S|M|L}}</span></td><td>{{Low | Medium | High}}</td></tr>
-        </tbody>
+        <tbody id="decisions-glance"></tbody>
       </table>
     </div>
     <div class="recbox">
@@ -228,13 +236,9 @@ body:has(.replybar) { padding-bottom: 132px; }
     </div>
   </section>
 
-  <!-- optional: only when the cards use terms a newcomer wouldn't know -->
-  <section>
+  <section id="decisions-glossary-section" hidden>
     <div class="section-head"><h2>Words used here</h2></div>
-    <dl class="glossary">
-      <!-- repeat -->
-      <div><dt>{{term}}</dt><dd>{{Plain-words definition, with an example from this material.}}</dd></div>
-    </dl>
+    <dl class="glossary" id="decisions-glossary"></dl>
   </section>
 
   <section>
@@ -242,37 +246,10 @@ body:has(.replybar) { padding-bottom: 132px; }
       <h2>The decisions, one at a time</h2>
       <p>Each card says what happens today, what the answer changes, a real example, the options and what we recommend. Its picker starts on the recommendation. "Other" means you'll describe your own approach in the reply.</p>
     </div>
-    <div class="dcards">
-<!-- repeat: one card per decision, the one that unblocks the most first. id="decision-D<n>".
-     data-rec on the select = the recommended option's value. One <option> per option row, then Other. -->
-<article class="dcard" id="decision-D1">
-  <div class="dcard-head"><span class="num">D1</span><h3>{{Decision title in plain words}}</h3><span class="chip accent">{{optional: the task or area it belongs to}}</span></div>
-  <p class="thepoint">{{One or two sentences: what you are choosing, before any detail.}}</p>
-  <div class="explain">
-    <div><span class="label">What happens today</span><p>{{The current behaviour, with <code>file:line</code> references or the real value.}}</p></div>
-    <div><span class="label">What the answer changes</span><p>{{What each option would change on that same example, and what is lost or risked.}}</p></div>
-  </div>
-  <div class="explain">
-    <div><span class="label">Example</span><pre class="code">{{The real code line, request, row or sequence. Escape &lt; and &amp;. Label an invented one "Illustration".}}</pre></div>
-  </div>
-  <!-- When the answer changes a chain of steps or a before/after, paste a visual from visuals/ here
-       (today-after, pipeline, outcome-grid, case-timelines …), with its own id prefix. -->
-  <div class="table-wrap"><table class="opts">
-    <thead><tr><th>Option</th><th>What you do</th><th>What you get</th><th>Risk</th><th>Effort</th></tr></thead>
-    <tbody>
-      <!-- repeat: one row per option; class="rec" and "✓" on the recommended one -->
-      <tr class="rec"><td>1 ✓</td><td>{{The resulting code or behaviour}}</td><td>{{The outcome}}</td><td>{{What could go wrong}}</td><td><span class="effort">{{S|M|L}}</span></td></tr>
-      <tr><td>2</td><td>{{The resulting code or behaviour}}</td><td>{{The outcome}}</td><td>{{What could go wrong}}</td><td><span class="effort">{{S|M|L}}</span></td></tr>
-    </tbody>
-  </table></div>
-  <div class="recbox"><p><strong>Recommendation: option {{1}}.</strong> {{Why, in one or two sentences.}}</p>
-  <select class="pick" data-issue="D1" data-rec="1" aria-label="Pick for D1"><option value="">—</option><option>1</option><option>2</option><option value="other">Other</option></select></div>
-</article>
-    </div>
+    <div class="dcards" id="decisions-cards"></div>
   </section>
 
-  <!-- optional -->
-  <section>
+  <section id="decisions-settled-section" hidden>
     <div class="section-head">
       <h2>Settled already, no decision needed</h2>
       <p>These have one right answer, or are only worth knowing. They are done (or left alone) as described.</p>
@@ -280,27 +257,302 @@ body:has(.replybar) { padding-bottom: 132px; }
     <div class="table-wrap">
       <table>
         <thead><tr><th>Item</th><th>What happens</th></tr></thead>
-        <tbody>
-          <!-- repeat -->
-          <tr><td>{{Short name}}</td><td>{{What will be done, and why there is only one right answer}}</td></tr>
-        </tbody>
+        <tbody id="decisions-settled"></tbody>
       </table>
     </div>
   </section>
 
-  <section>
+  <section id="decisions-after-section" hidden>
     <div class="section-head"><h2>What happens after you decide</h2></div>
-    <div class="point">
-      <strong>{{Nothing happens until you send your reply and say go}}</strong>
-      <span>{{Your picks come back as a summary table; after your go-ahead, what is done with them, in order.}}</span>
-    </div>
+    <div class="point" id="decisions-after"></div>
   </section>
+
+  <!-- optional: a visual a card shows. When the answer changes a chain of steps or a before/after,
+       paste the visual from visuals/ here (its <figure class="viz" id="…"> plus its <script>, with its own
+       id prefix) and name the figure's id in that decision's "visual" field (or in after.visual): the
+       renderer moves it into the card. Name each visual here exactly once. Delete this holder when
+       nothing names a visual. -->
+  <div id="decision-visuals" hidden></div>
 </div>
 </div>
 
-<!-- optional, with the Decisions tab: the revision the copied reply names. Bump "rev" and set "updated" on every publish;
-     bump "round" only when the decisions are rebuilt so old picks no longer mean the same thing. -->
-<script type="application/json" id="page-meta">{"page": "{{short-slug}}", "rev": 1, "round": 1, "updated": "{{YYYY-MM-DD HH:MM UTC}}"}</script>
+<!-- ================= DECISIONS DATA: the one place each decision is written =================
+     The glance table, the cards, the ✓ on the recommended option, each picker and its starting value,
+     the tab's count, Settled, the glossary and "after" are all drawn from it. -->
+<script id="decisions-data">
+window.DECISIONS = {
+  // Delete this line once the sample decisions below are replaced; check-page.mjs fails while it is here.
+  sample: true,
+  // The revision the copied reply names: [decisions <page> · rev N · updated …].
+  page: "short-slug",              // plain text: a short ASCII slug; with round, it keys the saved picks
+  rev: 1,                          // bump on EVERY publish
+  round: 1,                        // bump only when the decisions are rebuilt so old picks no longer mean the same thing
+  updated: "2026-01-01 00:00 UTC", // plain text: when this revision was published
+  //
+  // Field rules. (html) fields take inline HTML (<code>, <b>, <a href="#decision-D2" data-goto="decisions">D2</a>),
+  // so write a literal <, > or & in them as &lt; &gt; &amp;. Every other field is plain text and is escaped,
+  // so write <, > and & as they are. A field not listed here is reported by name.
+  // Never write "</script" in any field: it ends this block early and the page shows a red banner.
+  //
+  // decisions: one per choice, the one that unblocks the most first.
+  //   id            plain, "D1", "D2", … (D and a number); the reply names it (D1:2) and the saved pick is keyed by it
+  //   title         (html) the decision in plain words; shown in the card and the glance table
+  //   chip          plain, optional: the task or area it belongs to
+  //   point         (html) one or two sentences: what you are choosing, before any detail
+  //   today         (html) the current behaviour, with <code>file:line</code> references or the real value
+  //   changes       (html) what each option would change on that same example, and what is lost or risked
+  //                 (a card missing today or changes is a warning, not a problem)
+  //   example       plain, optional: the real code line, request, row or sequence (shown as code, escaped for you)
+  //   exampleLabel  plain, optional: "Example" by default; write "Illustration" for an invented one
+  //   visual        plain, optional: the id of a kit visual's figure in #decision-visuals, shown in the card when
+  //                 the answer changes a chain of steps or a before/after (today-after, pipeline, outcome-grid …).
+  //                 Each visual in the holder is named exactly once. No Mermaid on this page: flows are kit visuals.
+  //   options       two or more, in order; option N is "N" in the picker and the reply
+  //     label       plain: a short name; the glance table shows the recommended one as "N · label"
+  //     do          (html) the resulting code or behaviour
+  //     get         (html) the outcome
+  //     risk        (html) what could go wrong
+  //     effort      "S" | "M" | "L"
+  //   rec           the recommended option's number, a whole number (2, not "2"); its row gets the ✓ and the
+  //                 picker starts on it
+  //   why           (html) why that option, in one or two sentences
+  //   risk          "Low" | "Medium" | "High": what could go wrong if the reader follows the recommendation
+  decisions: [
+    { id: "D1", title: "Decision title in plain words", chip: "the task or area",
+      point: "One or two sentences: what you are choosing, before any detail.",
+      today: "The current behaviour, with <code>file:line</code> references or the real value.",
+      changes: "What each option would change on that same example, and what is lost or risked.",
+      example: "the real code line, request, row or sequence",
+      options: [
+        { label: "short name", do: "The resulting code or behaviour.", get: "The outcome.", risk: "What could go wrong.", effort: "S" },
+        { label: "short name", do: "The resulting code or behaviour.", get: "The outcome.", risk: "What could go wrong.", effort: "M" }
+      ],
+      rec: 1, why: "Why, in one or two sentences.", risk: "Low" }
+  ],
+  // settled: one right answer, or only worth knowing. Hidden when empty.
+  //   name (html) · what (html) what will be done, and why there is only one right answer
+  settled: [
+    { name: "Short name", what: "What will be done, and why there is only one right answer." }
+  ],
+  // glossary: only when the cards use terms a newcomer wouldn't know. Hidden when empty.
+  //   term plain · def (html) a plain-words definition, with an example from this material
+  glossary: [],
+  // after: what happens once the reader replies. title plain · html (html) · visual plain, optional: the id of a
+  //   figure in #decision-visuals (a pipeline of the follow-on steps), shown under the box
+  after: { title: "Nothing happens until you send your reply and say go",
+    html: "Your picks come back as a summary table; after your go-ahead, what is done with them, in order." }
+};
+</script>
+
+<script id="decisions-render">
+/* Draws the Decisions tab from window.DECISIONS. window.TE holds the pure half (no DOM), which
+   check-page.mjs also runs; the drawing half runs right here, synchronously, before the tab and
+   picker scripts below, so the cards, their pickers and their data-goto links exist when those
+   scripts wire them up. */
+window.TE = (function () {
+  var EFFORT = ["S", "M", "L"], RISK = ["Low", "Medium", "High"];
+  // The fields a decision and an option may have; any other is reported by name. flow has its own message.
+  var DECISION_FIELDS = ["id", "title", "chip", "point", "today", "changes", "example", "exampleLabel", "visual",
+    "options", "rec", "why", "risk", "flow"];
+  var OPTION_FIELDS = ["label", "do", "get", "risk", "effort"];
+  // The ids in the Decisions panel the drawing half fills; check-page.mjs reports any that is missing.
+  var ANCHORS = ["decisions-error", "decisions-count", "decisions-glance", "decisions-cards", "decisions-glossary-section",
+    "decisions-glossary", "decisions-settled-section", "decisions-settled", "decisions-after-section", "decisions-after"];
+  function list(v) { return Array.isArray(v) ? v : v == null ? [] : [v]; }
+  function arr(D, k) { return D && Array.isArray(D[k]) ? D[k] : []; }
+  function recOption(d) { var o = list(d && d.options); return o[(d && d.rec) - 1] || null; }
+  function unknown(obj, known) {
+    return obj && typeof obj === "object" ? Object.keys(obj).filter(function (k) { return known.indexOf(k) < 0; }) : [];
+  }
+  function name(d, i) { return "Decision " + (d && d.id ? d.id : "#" + (i + 1)); }
+
+  // Everything wrong with the data, as plain sentences. opts.hasTab: the page has a Decisions tab.
+  // opts.visuals: the ids of the figures in #decision-visuals; each visual field must name one of them,
+  // and each of them must be named exactly once.
+  function problems(D, opts) {
+    opts = opts || {};
+    var out = [];
+    if (!D || typeof D !== "object") return ["DECISIONS is not an object."];
+    if (D.sample) out.push("DECISIONS still holds the template's sample (sample: true): replace the sample decisions and delete that line.");
+    if (!D.page) out.push("No page slug (page).");
+    if (!(typeof D.rev === "number" && D.rev >= 1)) out.push("rev must be a number, 1 or more.");
+    if (!(typeof D.round === "number" && D.round >= 1)) out.push("round must be a number, 1 or more.");
+    if (!D.updated) out.push("No updated time.");
+    var ds = arr(D, "decisions"), seen = {};
+    if (!ds.length && opts.hasTab) out.push("The page has a Decisions tab but DECISIONS has no decisions.");
+    ds.forEach(function (d, i) {
+      d = d || {};
+      var w = name(d, i);
+      if (!d.id) out.push(w + " has no id.");
+      else if (!/^D\d+$/.test(String(d.id))) out.push(w + ": id must be D and a number (D1, D2, …).");
+      else if (seen[d.id]) out.push("Two decisions use the id " + d.id + ".");
+      seen[d.id] = true;
+      unknown(d, DECISION_FIELDS).forEach(function (k) { out.push(w + " has an unknown field " + k + "."); });
+      if (!d.title) out.push(w + " has no title.");
+      if (!d.point) out.push(w + " has no point.");
+      if (d.flow) out.push(w + " has a flow: this page has no Mermaid; show the steps as a kit visual (visual).");
+      var o = list(d.options);
+      if (o.length < 2) out.push(w + " has fewer than two options; something with one right answer goes in settled.");
+      o.forEach(function (op, j) {
+        var ow = w + ", option " + (j + 1);
+        if (!op || !op.do) out.push(ow + " has no do.");
+        if (!op || EFFORT.indexOf(op.effort) < 0) out.push(ow + ": effort must be S, M or L.");
+        unknown(op, OPTION_FIELDS).forEach(function (k) { out.push(ow + " has an unknown field " + k + "."); });
+      });
+      if (typeof d.rec !== "number" || d.rec !== Math.floor(d.rec)) out.push(w + ": rec must be a whole number without quotes, such as 2; it is " + (d.rec === undefined ? "missing" : JSON.stringify(d.rec)) + ".");
+      else if (!(d.rec >= 1 && d.rec <= o.length)) out.push(w + ": rec " + d.rec + " is not one of its options (1 to " + o.length + ").");
+      else if (!o[d.rec - 1] || !o[d.rec - 1].label) out.push(w + ": the recommended option needs a label (the glance table shows it).");
+      if (!d.why) out.push(w + " has no why for its recommendation.");
+      if (RISK.indexOf(d.risk) < 0) out.push(w + ": risk must be Low, Medium or High.");
+    });
+    arr(D, "settled").forEach(function (s, i) { if (!s || !s.name || !s.what) out.push("Settled item " + (i + 1) + " needs a name and a what."); });
+    arr(D, "glossary").forEach(function (g, i) { if (!g || !g.term || !g.def) out.push("Glossary entry " + (i + 1) + " needs a term and a def."); });
+    if (ds.length && (!D.after || !D.after.title)) out.push("No after (what happens once the reader replies).");
+    if (opts.visuals) out = out.concat(visualProblems(D, opts.visuals));
+    return out;
+  }
+
+  // Who names which visual: [{ who: "Decision D1" | "after", id }].
+  function visualUses(D) {
+    var uses = [];
+    arr(D, "decisions").forEach(function (d, i) { if (d && d.visual) uses.push({ who: name(d, i), id: String(d.visual) }); });
+    if (D.after && D.after.visual) uses.push({ who: "after", id: String(D.after.visual) });
+    return uses;
+  }
+  function visualProblems(D, ids) {
+    var out = [], by = {};
+    visualUses(D).forEach(function (u) {
+      if (ids.indexOf(u.id) < 0) out.push(u.who + ": no figure with id \"" + u.id + "\" in #decision-visuals.");
+      (by[u.id] = by[u.id] || []).push(u.who);
+    });
+    Object.keys(by).forEach(function (id) {
+      if (by[id].length > 1) out.push("The visual \"" + id + "\" is named by " + by[id].join(" and ") + "; a visual can be shown once.");
+    });
+    ids.forEach(function (id) {
+      if (!by[id]) out.push("The visual \"" + id + "\" in #decision-visuals is named by no decision or after: name it or delete it.");
+    });
+    return out;
+  }
+
+  // Things worth a second look that don't stop a publish.
+  function warnings(D) {
+    var out = [];
+    arr(D, "decisions").forEach(function (d, i) {
+      if (!d) return;
+      if (!d.today) out.push(name(d, i) + " has no today (what happens today).");
+      if (!d.changes) out.push(name(d, i) + " has no changes (what the answer changes).");
+    });
+    return out;
+  }
+
+  return { EFFORT: EFFORT, RISK: RISK, ANCHORS: ANCHORS, list: list, arr: arr, recOption: recOption,
+    problems: problems, warnings: warnings, visualUses: visualUses };
+})();
+
+(function () {
+  if (typeof document === "undefined") return;
+  var $ = function (id) { return document.getElementById(id); };
+  var panel = $("panel-decisions"), box = $("decisions-error");
+  if (!panel) return;
+  var TE = window.TE, D = window.DECISIONS;
+  if (!D || typeof D !== "object") {
+    // The data block threw (a syntax error, or "</script" inside a field) or set nothing.
+    box.innerHTML = "<b>The DECISIONS data block did not run</b> — look for a syntax error, or \"&lt;/script\" inside a field. " +
+      "Run <code>check-page.mjs</code> on this file for the error.";
+    box.hidden = false;
+    return;
+  }
+  function esc(s) { return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
+  function html(s) { return s == null ? "" : String(s); }
+  var ds = TE.arr(D, "decisions"), drawn = [];
+  // The visuals waiting in the hidden holder, read before any is moved out. Only these can be shown in a
+  // card or under "after", so a visual on another tab can never be pulled in by mistake.
+  var holder = $("decision-visuals");
+  var visuals = holder ? Array.prototype.filter.call(holder.children, function (el) { return el.id && el.tagName !== "SCRIPT"; }) : [];
+  var visualIds = visuals.map(function (el) { return el.id; });
+  // Moves the named visual into slot, once; a missing or already used visual is reported by TE.problems.
+  function placeVisual(id, slot) {
+    var fig = visuals.filter(function (el) { return el.id === String(id); })[0];
+    if (fig && slot && fig.parentNode === holder) slot.appendChild(fig);
+  }
+
+  function drawCount() {
+    $("decisions-count").textContent = ds.length + " choice" + (ds.length === 1 ? "" : "s") + " for you";
+  }
+  function drawGlance() {
+    $("decisions-glance").innerHTML = ds.map(function (d) {
+      var r = TE.recOption(d) || {};
+      return '<tr><td><a href="#decision-' + esc(d.id) + '" data-goto="decisions">' + esc(d.id) + "</a></td><td>" + html(d.title) +
+        "</td><td>" + esc(d.rec) + (r.label ? " · " + esc(r.label) : "") + '</td><td><span class="effort">' + esc(r.effort || "—") +
+        "</span></td><td>" + esc(d.risk) + "</td></tr>";
+    }).join("");
+  }
+  function card(d) {
+    var o = TE.list(d.options);
+    var explain = (d.today || d.changes) ? '<div class="explain">' +
+      (d.today ? '<div><span class="label">What happens today</span><p>' + html(d.today) + "</p></div>" : "") +
+      (d.changes ? '<div><span class="label">What the answer changes</span><p>' + html(d.changes) + "</p></div>" : "") + "</div>" : "";
+    var shown = d.example ? '<div><span class="label">' + esc(d.exampleLabel || "Example") + '</span><pre class="code">' + esc(d.example) + "</pre></div>" : "";
+    var rows = o.map(function (op, j) {
+      var isRec = j + 1 === d.rec;
+      op = op || {};
+      return "<tr" + (isRec ? ' class="rec"' : "") + "><td>" + (j + 1) + (isRec ? " ✓" : "") + "</td><td>" +
+        (op.label ? "<b>" + esc(op.label) + ".</b> " : "") + html(op.do) + "</td><td>" + html(op.get) + "</td><td>" + html(op.risk) +
+        '</td><td><span class="effort">' + esc(op.effort || "—") + "</span></td></tr>";
+    }).join("");
+    return '<article class="dcard" id="decision-' + esc(d.id) + '">' +
+      '<div class="dcard-head"><span class="num">' + esc(d.id) + "</span><h3>" + html(d.title) + "</h3>" +
+      (d.chip ? '<span class="chip accent">' + esc(d.chip) + "</span>" : "") + "</div>" +
+      '<p class="thepoint">' + html(d.point) + "</p>" + explain +
+      (shown ? '<div class="explain">' + shown + "</div>" : "") +
+      (d.visual ? '<div data-visual-slot="' + esc(d.id) + '"></div>' : "") +
+      '<div class="table-wrap"><table class="opts"><thead><tr><th>Option</th><th>What you do</th><th>What you get</th><th>Risk</th><th>Effort</th></tr></thead><tbody>' +
+      rows + "</tbody></table></div>" +
+      '<div class="recbox"><p><strong>Recommendation: option ' + esc(d.rec) + ".</strong> " + html(d.why) + "</p>" +
+      '<select class="pick" data-issue="' + esc(d.id) + '" data-rec="' + esc(d.rec) + '" aria-label="Pick for ' + esc(d.id) + '"><option value="">—</option>' +
+      o.map(function (_, j) { return "<option>" + (j + 1) + "</option>"; }).join("") + '<option value="other">Other</option></select></div></article>';
+  }
+  function drawCards() {
+    $("decisions-cards").innerHTML = ds.map(card).join("");
+    // Move each named visual out of the hidden holder into its card; its own script already ran.
+    ds.forEach(function (d) {
+      if (d.visual) placeVisual(d.visual, panel.querySelector('[data-visual-slot="' + String(d.id).replace(/"/g, "") + '"]'));
+    });
+  }
+  function drawSettled() {
+    var s = TE.arr(D, "settled");
+    $("decisions-settled").innerHTML = s.map(function (x) { return "<tr><td>" + html(x.name) + "</td><td>" + html(x.what) + "</td></tr>"; }).join("");
+    $("decisions-settled-section").hidden = !s.length;
+  }
+  function drawGlossary() {
+    var g = TE.arr(D, "glossary");
+    $("decisions-glossary").innerHTML = g.map(function (x) { return "<div><dt>" + esc(x.term) + "</dt><dd>" + html(x.def) + "</dd></div>"; }).join("");
+    $("decisions-glossary-section").hidden = !g.length;
+  }
+  function drawAfter() {
+    var a = D.after || {};
+    var afterBox = $("decisions-after");
+    afterBox.innerHTML = "<strong>" + esc(a.title) + "</strong><span>" + html(a.html) + "</span>";
+    $("decisions-after-section").hidden = !a.title;
+    if (a.visual) {
+      var slot = document.createElement("div");
+      afterBox.parentNode.appendChild(slot);
+      placeVisual(a.visual, slot);
+    }
+  }
+
+  [["count", drawCount], ["glance", drawGlance], ["cards", drawCards], ["settled", drawSettled],
+   ["glossary", drawGlossary], ["after", drawAfter]].forEach(function (p) {
+    try { p[1](); } catch (e) { drawn.push("Drawing the " + p[0] + " failed: " + e.message); }
+  });
+  var issues = TE.problems(D, { hasTab: !!$("tab-decisions"), visuals: visualIds }).concat(drawn);
+  if (issues.length) {
+    box.innerHTML = "<b>The decisions data has " + issues.length + " problem" + (issues.length > 1 ? "s" : "") +
+      "</b> — fix them in the DECISIONS block:<ul>" + issues.map(function (p) { return "<li>" + esc(p) + "</li>"; }).join("") + "</ul>";
+    box.hidden = false;
+  }
+})();
+</script>
 <div class="replybar" role="region" aria-label="Your reply">
   <div class="replybar-inner">
     <span class="label">Your reply</span>
@@ -348,14 +600,15 @@ body:has(.replybar) { padding-bottom: 132px; }
 })();
 
 /* Decisions (only when the page has a Decisions tab). Every <select class="pick" data-issue="D1"
-   data-rec="1"> starts on its recommendation; a saved pick wins. The bar holds the reply: a header
-   naming the page and its rev, then "D1:1 D2:other (…describe)". Picks are saved per page and
-   round, keyed by data-issue, so a republish keeps them and a new card starts on its recommendation. */
+   data-rec="1"> (drawn from DECISIONS) starts on its recommendation; a saved pick wins. The bar holds
+   the reply: a header naming the page and its rev, then "D1:1 D2:other (…describe)". Picks are saved
+   per page and round, keyed by data-issue, so a republish keeps them and a new card starts on its
+   recommendation. page, rev, round and updated come from DECISIONS. */
 (function () {
   var panel = document.getElementById('panel-decisions'), replyEl = document.getElementById('reply');
   if (!panel || !replyEl) return;
   var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
-  var meta = {}; try { meta = JSON.parse(document.getElementById('page-meta').textContent) || {}; } catch (e) {}
+  var meta = (window.DECISIONS && typeof window.DECISIONS === 'object') ? window.DECISIONS : {};
   var page = meta.page || document.title;
   var KEY = 'tabbed-explainer:picks:' + page + ':' + (meta.round || 1);
   var picks = $$('select.pick', panel), statusEl = document.getElementById('copy-status');
@@ -390,7 +643,7 @@ body:has(.replybar) { padding-bottom: 132px; }
     }
     try { navigator.clipboard.writeText(replyEl.textContent).then(function () { statusEl.textContent = 'Copied'; }, selectFallback); } catch (e) { selectFallback(); }
   });
-  var which = document.getElementById('reply-tab'); if (which) which.textContent = 'Decisions · rev ' + meta.rev;
+  var which = document.getElementById('reply-tab'); if (which) which.textContent = 'Decisions' + (meta.rev ? ' · rev ' + meta.rev : '');
   build();
 })();
 

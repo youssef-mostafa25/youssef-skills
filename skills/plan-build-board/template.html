@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <!-- TITLE: two to four words naming THIS board. Not "Board: explainer". -->
 <title>Plan Build Board</title>
+<meta name="skill-page" content="plan-build-board@2">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700&family=Public+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap">
 <style>
   :root{
@@ -87,7 +88,7 @@
   .mast .meta{display:flex;flex-wrap:wrap;gap:6px 20px;margin-top:14px;font-family:var(--mono);font-size:11.5px;color:var(--ink-3)}
   .mast .meta b{color:var(--ink-2);font-weight:500}
 
-  /* Tally — hand-maintained. Update it in the same turn as any status change. */
+  /* Tally — drawn from the tasks in the BOARD data block. */
   .tally{display:flex;gap:22px;flex-wrap:wrap;font-variant-numeric:tabular-nums}
   .tally div{text-align:right}
   .tally .n{display:block;font-family:var(--mono);font-size:25px;font-weight:700;line-height:1;letter-spacing:-.02em}
@@ -216,11 +217,11 @@
   .pill.shape-ind{background:var(--sunk);color:var(--ink-2)}
   .chain-h{display:flex;align-items:baseline;gap:9px;margin:22px 0 8px;font-family:var(--mono);font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-3)}
   .chain-h b{color:var(--ink);font-weight:600}
-  .pill.pr-planned{background:var(--defer-wash);color:var(--defer)}
-  .pill.pr-prog{background:var(--appr-wash);color:var(--appr)}
-  .pill.pr-ready{background:var(--plan-wash);color:var(--plan)}
-  .pill.pr-opened{background:var(--refuted-wash);color:var(--refuted)}
-  .pill.pr-merged{background:var(--fixed-wash);color:var(--fixed)}
+  .pill.pr-st-planned{background:var(--defer-wash);color:var(--defer)}
+  .pill.pr-st-prog{background:var(--appr-wash);color:var(--appr)}
+  .pill.pr-st-ready{background:var(--plan-wash);color:var(--plan)}
+  .pill.pr-st-opened{background:var(--refuted-wash);color:var(--refuted)}
+  .pill.pr-st-merged{background:var(--fixed-wash);color:var(--fixed)}
 
   .stack{list-style:none;margin:0 0 24px;padding:0}
   .stack>li{position:relative;padding:0 0 14px 34px}
@@ -291,64 +292,312 @@
   footer{margin-top:44px;padding-top:16px;border-top:1px solid var(--rule);font-family:var(--mono);font-size:11px;color:var(--ink-3);line-height:1.75}
 
   @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+
+  /* Shown only when the BOARD data has a problem; names each one. */
+  .board-error{background:var(--open-wash);border:1px solid var(--open);border-radius:12px;padding:13px 16px;margin:0 0 22px;font-family:var(--mono);font-size:12px;color:var(--ink)}
+  .board-error[hidden]{display:none}
+  .board-error b{color:var(--open);font-weight:600}
+  .board-error ul{margin:6px 0 0;padding-left:18px}
+
+  .tally .t-byd .n{color:var(--byd)}
+  .tab[hidden]{display:none}
+  /* Hover or tap a job chip: its status and each task's, as the same pills the other tabs use. */
+  .pr-job{position:relative;cursor:default}
+  .pr-job:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  .pr-job.closed{border-style:dashed}
+  .pr-job .tip{display:none;position:absolute;left:0;bottom:calc(100% + 6px);z-index:5;width:max-content;max-width:min(320px,80vw);
+    gap:6px;background:var(--panel);border:1px solid var(--ink-3);border-radius:8px;padding:9px 11px;box-shadow:0 6px 18px rgba(0,0,0,.35);pointer-events:none}
+  .pr-job:hover .tip,.pr-job:focus .tip{display:grid}
+  /* On a phone the tooltip spans the chip row, so a chip near the right edge cannot push it off screen. */
+  @media (max-width:560px){
+    .pr-jobs{position:relative}
+    .pr-job{position:static}
+    .pr-job .tip{left:0;right:0;width:auto;max-width:none}
+    .tip-row{white-space:normal}
+  }
+  .tip-row{display:flex;align-items:center;gap:9px;white-space:nowrap}
+  .tip-row b{color:var(--ink);font-weight:500}
+  .tip-id{min-width:2.4em;color:var(--ink-3)}
+  .tip-note{font-size:10.5px;color:var(--ink-3)}
+  .tip-rule{height:1px;background:var(--rule)}
 </style>
 </head>
 <body>
 <div class="wrap">
 
-<!-- ============================================================
-     HEADER — the tally is HAND-MAINTAINED. Every status change
-     updates three things together: the pill on the row, the
-     Evidence cell, and these numbers + the filter chip counts.
-     ============================================================ -->
+<!-- ================================================================
+     BOARD DATA — the ONLY place a board is edited.
+     Every tab, the header, the tally, the filter chips, the tab counts, the Queue
+     ranks, each job's status, each PR's job chips and progress are drawn from it by
+     the script at the bottom. Change a task's `status` and `evidence` here and every
+     tab follows. Never edit the drawn markup below; it is rebuilt on every load.
+
+     Fields marked (html) take inline HTML (<code>, <b>, <a href>); write & as &amp;
+     and < as &lt; in them. Every other field is plain text and is shown as written.
+     Never write "</script" in any field: the block stops early there, and the rest of its
+     text shows on the page.
+     Outside this block and the PR body blocks under it, the only other edit is the page
+     <title> at the top.
+     Check before every publish: node <the skill's folder>/check-board.mjs <file>
+
+     Status keys      open plan appr fixed partial refuted byd defer out
+     Severity keys    crit high med low
+     PR status keys   planned prog ready opened merged
+     PR shape keys    stacked independent
+     ================================================================ -->
+<script id="board-data">
+window.BOARD = {
+  // The template's sample. check-board.mjs fails while this line is here; delete it once
+  // the sample tasks, jobs, PRs and PR 1's sample body block are replaced.
+  sample: true,
+
+  // Header. `sub` and `meta` values are (html). Meta says where things stand NOW, one
+  // short line each; overwrite a line when it changes. Events go in `history`.
+  header: {
+    eyebrow: "BOARD NAME · DATE",
+    title: "Board Title",
+    sub: [
+      "One or two sentences: what this board covers, and what was read to produce the task list.",
+    ],
+    meta: [
+      ["Repo", "name"],
+      ["Branch", "branch-name"],
+      // Head: the one commit work is on now, its branch, and the tree state.
+      ["Head", "abc1234 <span style=\"color:var(--ink-3)\">(clean / N uncommitted files)</span>"],
+      // Add a line only for what no tab draws, such as ["Stack", "No stack — declined"]
+      // when the user said no to a proposed stack. PR shapes and issue counts are drawn.
+    ],
+  },
+  updated: "DATE",
+
+  // Tasks: one record per task. The Tasks, Queue, Jobs and Issues tabs, the PR chips,
+  // the tally and every count are drawn from these.
+  //   id        "01"; never reused
+  //   status    a status key. Moving a task = changing this and `evidence`, nothing else.
+  //   severity  a severity key or null; severityWas: an earlier one, struck through
+  //   area      the Tasks tab group (area, or "#12: title" when grouping by issue)
+  //   title     (html) one sentence: what is wrong
+  //   detail    (html) the mechanism, briefly; the full explanation goes in chat
+  //   loc       (html) file:line, <b> on the file; <br> between several
+  //   evidence  (html) what was read or run to decide, or what proved the fix
+  //   effort    "S" | "M" | "L" | "—";  risk "Low" | "Medium" | "High" | "—"
+  //   lane      the directory the fix reaches
+  //   job       the job id it belongs to
+  //   rank      priority number for the Queue (lower first). The Queue shows open, plan,
+  //             appr and partial tasks in rank order and numbers them 1, 2, 3…, so a task
+  //             that reaches Fixed leaves it and the ranks close up by themselves.
+  //   queueNote (html, optional) one line under the task on the Queue
+  //   issue     an issue number, a list of them, or null
+  //   item      (optional) which part of the issue: "item 1"
+  //   part      (html, optional) the part of the issue it covers; defaults to `title`
+  //   origin    (html) where a task with no issue came from
+  tasks: [
+    { id: "01", status: "open", severity: "crit", area: "Area name",
+      title: "One sentence: what is wrong.",
+      detail: "Two or three sentences: the mechanism, in the plainest words that are still accurate.",
+      loc: "<b>file.py</b>:120<br>other_file.ts:44",
+      evidence: "What was read or run to decide this, with the line that settled it.",
+      effort: "—", risk: "—", lane: "dir/", job: "A", rank: 1,
+      issue: 12, item: "item 1", part: "One line: the part of the issue this task covers." },
+    { id: "02", status: "open", severity: "high", area: "Area name",
+      title: "One sentence: what is wrong.", detail: "The mechanism, briefly.",
+      loc: "<b>file.go</b>:88", evidence: "Evidence.",
+      effort: "—", risk: "—", lane: "dir/", job: "B", rank: 2,
+      issue: 15, item: "item 1", part: "One line: the part of the issue this task covers." },
+    { id: "03", status: "open", severity: "med", area: "Area name",
+      title: "One sentence: what is wrong.", detail: "The mechanism, briefly.",
+      loc: "<b>file.tsx</b>:12", evidence: "Evidence.",
+      effort: "—", risk: "—", lane: "dir/", job: "A", rank: 3,
+      queueNote: "Pulled into job A: shares file.py with 01.",
+      issue: 12, item: "item 2", part: "One line: the part of the issue this task covers." },
+    { id: "04", status: "open", severity: "low", area: "Area name",
+      title: "One sentence: what is wrong.", detail: "The mechanism, briefly.",
+      loc: "<b>other_dir/file.sql</b>:7", evidence: "Evidence.",
+      effort: "—", risk: "—", lane: "other_dir/", job: "C", rank: 4,
+      issue: null, origin: "a side catch while checking task 02 / the user asked on DATE / a PR review" },
+  ],
+
+  // Jobs, in rank order (a job ranks by its highest-ranked task; with a stack, PR order).
+  // A job's tasks, status (the least-advanced status among its tasks), issues and PR
+  // progress are worked out from `tasks`; never write them here.
+  //   summary (html) one line naming what the job fixes
+  //   why     (html) why these tasks belong together, or why it stands alone
+  //   files   (html) files touched, <b> on the main one, <br> between
+  //   size    "S · Low"; "~M · ~Low" while provisional
+  //   review  (html) after implementation: per-task file:line, read order, proof, diff
+  jobs: [
+    { id: "A", pr: 1, summary: "One line naming what the job fixes.",
+      why: "Why these belong together: the file or seam they share.",
+      files: "<b>file.py</b><br>other_file.ts", size: "—",
+      review: "After implementation: per-task <code>file:line</code>, read order, proof, <code>git diff -- &lt;files&gt;</code>." },
+    { id: "B", pr: 2, summary: "A job of one.",
+      why: "Why it stands alone: High risk, another lane, or nothing shares its files.",
+      files: "<b>file.go</b>", size: "—", review: "" },
+    { id: "C", pr: 3, summary: "Unrelated to A and B.",
+      why: "Lands in an independent PR: nothing in it depends on PR 1 or PR 2.",
+      files: "<b>other_dir/file.sql</b>", size: "—", review: "" },
+  ],
+
+  // Issues. Read every title and state from the tracker (gh issue view <n> --json
+  // title,state), never from memory. The tasks under each issue are drawn from `tasks`.
+  //   note (html) which PR closes it, or "no single PR closes it" and what is left. For an
+  //        issue in scope with no task (closed as intended, refuted), one line why.
+  issues: [
+    { n: 12, url: "https://github.com/OWNER/REPO/issues/12", title: "issue title as the tracker shows it",
+      state: "open", note: "PR 1 closes #12: it covers every item." },
+    { n: 15, url: "https://github.com/OWNER/REPO/issues/15", title: "issue title as the tracker shows it",
+      state: "open", note: "No single PR closes #15: item 2 waits on a decision. PR 2 says <code>Refs #15</code>." },
+  ],
+  // Shown at the top of the Issues tab only while they apply: an issue closed while its
+  // bug still reproduces, or a PR body that closes an issue it does not fully cover.
+  issueWarnings: [
+    { title: "Example warning: a PR would close an issue while part of it is open",
+      html: "For instance: a PR body says <code>Closes #15</code> while item 2 of #15 still waits on a decision. Change it to <code>Refs #15</code>, or settle item 2 first. Delete this entry when nothing like it applies." },
+  ],
+
+  // Chains on the PRs tab, in display order. A stack is one chain; an independent PR is
+  // a chain of one; one PR for the whole board is one chain of one.
+  //   probe (html) for a stack, the latest base probe ("N commits ahead of PR 1 · merges
+  //         cleanly — no action needed"), warn: true when it reports a conflict; for an
+  //         independent PR, where it branches from.
+  chains: [
+    { id: "c1", label: "Chain 1", base: "main", at: "abc1234",
+      probe: "Checked DATE · main is 0 commits ahead of PR 1 · merges cleanly — no action needed", warn: false },
+    { id: "c2", label: "Independent", base: "main", at: "abc1234",
+      probe: "Branches from here · builds on no other PR", warn: false },
+  ],
+
+  // PRs, in merge order within each chain. A PR's jobs, progress and "builds on" are drawn
+  // from `jobs`, `tasks` and the chain order. Config rows (head branch, target, title,
+  // create, body, draft, merge method, next branch) are drawn from these fields, each
+  // with its own Copy button, and every config stays collapsed.
+  //   status    planned · ready (config here, body included; short fields in chat) ·
+  //             opened (set gh, url, draft) · merged. Leave it "planned" until the handoff:
+  //             it shows In progress by itself once any of its tasks is approved.
+  //             ("prog" is accepted too, but never needed.)
+  //   shape     stacked | independent; a PR stays independent until the user says yes
+  //   create    "git switch -c <branch> --no-track origin/<base>" for an independent PR or
+  //             PR 1 of a stack; "git switch -c <branch> --no-track" from the PR below for
+  //             a stacked one. ALWAYS --no-track.
+  //   draft     "no" for an independent PR; for a stacked one "yes" unless every PR it builds
+  //             on is merge-ready or the whole stack is complete. draftNote says why.
+  //   why       (html) why it is independent or what it builds on
+  //   closes / refs  issue numbers its body closes or only refers to
+  //   sync      (html) the base commit it is synced with and the last sync; syncWarn: true
+  //             while a sync is needed or a cascade stopped here
+  //   notes     (html) extra lines under the config
+  //   The body is NOT a field: it is the <script type="text/plain" data-pr-body="N"> block
+  //   below, written as raw Markdown with nothing escaped. PR 1 of a stack opens with
+  //   "## Stack overview"; every other PR starts at "## Summary".
+  prs: [
+    { n: 1, chain: "c1", shape: "stacked", status: "planned", title: "PR title, as it will be opened",
+      branch: "topic/1-slug", target: "main", create: "git switch -c topic/1-slug --no-track origin/main",
+      draft: "no", draftNote: "Not a draft: PR 1 builds on nothing.", merge: "merge commit", next: "topic/2-slug",
+      why: "Bottom of the stack.", closes: [12], refs: [],
+      sync: "<b>Synced with</b> main @ abc1234 · never re-synced", syncWarn: false,
+      notes: ["Labels and reviewers appear only when the repo shows them. Commit this PR's work before creating the next branch."] },
+    { n: 2, chain: "c1", shape: "stacked", status: "planned", title: "PR title, as it will be opened",
+      branch: "topic/2-slug", target: "topic/1-slug", create: "git switch -c topic/2-slug --no-track",
+      createNote: "Run from topic/1-slug once PR 1's work is committed.",
+      draft: "yes", draftNote: "Draft until PR 1 is merge-ready or the whole stack is complete. Body is written at handoff, once the PR's jobs are reviewed.",
+      merge: "merge commit", why: "Job B calls what job A adds, so PR 2 cannot build until PR 1's change is under it.",
+      closes: [], refs: [15], sync: "<b>Synced with</b> topic/1-slug @ def5678 · never re-synced", syncWarn: false },
+    { n: 3, chain: "c2", shape: "independent", status: "planned", title: "PR title, as it will be opened",
+      branch: "other/fix-slug", target: "main", create: "git switch -c other/fix-slug --no-track origin/main",
+      draft: "no", draftNote: "Not a draft: an independent PR builds on no other PR.", merge: "merge commit",
+      why: "Job C touches nothing PR 1 or PR 2 reads or writes.", closes: [], refs: [],
+      sync: "<b>Synced with</b> main @ abc1234 · branch not created", syncWarn: false,
+      notes: ["Body is written here at handoff, once job C is reviewed; its \"## Stack\" line reads \"Independent: targets main and builds on no other PR\"."] },
+  ],
+
+  // Manual tests: only checks that need a browser, a real provider or a judgement call.
+  // An empty list hides the tab. intro, steps and expect are (html).
+  tests: [
+    { title: "What to do, as a title",
+      intro: "One or two sentences on what this proves and which task it belongs to.",
+      steps: ["Step.", "Step."],
+      expect: "What a pass looks like, concretely." },
+  ],
+
+  // Board-specific notes, shown on Before you start after the protocol, before History
+  // (decisions from the question rounds, for example). html is (html); warn: true for a
+  // pink border.
+  notes: [],
+
+  // The board's running log, newest first, one entry per event, dated, in a sentence or
+  // two with the commit, PR or decision it produced. Shown collapsed; never opened.
+  history: [
+    { date: "DATE", html: "<b>Job A approved</b> with lane dir/; legacy decided as recommended." },
+    { date: "DATE", html: "<b>Board published</b>: 4 tasks in 3 jobs, 3 PRs on main." },
+  ],
+
+  // Method tab: (html) how the task list was produced. null hides the tab.
+  method: null,
+};
+</script>
+
+<!-- PR bodies: one block per PR, written as raw Markdown, nothing escaped. Never write
+     "</script" inside one: write "<\/script", which the page shows and copies as "</script".
+     The block below is the template's sample (data-sample): delete it, or replace its text
+     and drop data-sample. A PR with no block has no Body row; a ready PR must have one. -->
+<script type="text/plain" data-pr-body="1" data-sample>## Stack overview
+Two or three sentences: what the whole stack does, and why it is split.
+
+1. **PR 1 — topic/1-slug (this PR):** its responsibility, in one line.
+2. **PR 2 — topic/2-slug:** its responsibility, in one line.
+
+---
+
+## Summary
+One to three sentences on this PR.
+
+Closes #12
+
+## Stack
+PR 1 of 2 in this stack — targets main. PR 2 (topic/2-slug) builds on this.
+
+## Changes
+- 01 — what changed, in which file.
+- 03 — what changed, in which file.
+
+## How to review
+Start at file.py, then other_file.ts.
+
+## Testing
+- 01: `command` → what it printed
+- Whole PR: `command` → what it printed
+
+## Not in this PR
+- Anything a reviewer might expect here.</script>
+
+<!-- ================= Everything below is drawn from BOARD. Do not edit. ================= -->
+
+<div class="board-error" id="board-error" role="alert" hidden></div>
+
 <header class="mast">
   <div>
-    <p class="eyebrow">BOARD NAME · DATE</p>
-    <h1>Board Title</h1>
-    <p class="sub">One or two sentences: what this board covers, and what was read to produce the task list.</p>
+    <p class="eyebrow" id="h-eyebrow"></p>
+    <h1 id="h-title"></h1>
+    <div id="h-sub"></div>
     <p class="sub"><strong>Taking a job? Read <em>Before you start</em> first.</strong> Tasks are worked in jobs — groups implemented together and reviewed as one change. Every task gets a written proposal — issue, why, fix, gain, effort, risk, legacy — approved before any implementation file is touched, and this board is updated as each task moves.</p>
-    <!-- META: where things stand NOW, one short line each, shown above every tab.
-         Overwrite a line when it changes; never append to it. What happened (approved,
-         fixed, committed, opened, reviewed, rebased, decided) goes in History at the
-         bottom of Before you start, one dated line per event. -->
-    <div class="meta">
-      <span><b>Repo</b> name</span>
-      <span><b>Branch</b> branch-name</span>
-      <!-- Head: the one commit work is on now, its branch, and the tree state. -->
-      <span><b>Head</b> abc1234 <span style="color:var(--ink-3)">(clean / N uncommitted files)</span></span>
-      <!-- PRs: always. "N PRs on <base> · K stacked, M independent", plus at most the one
-           thing in progress ("· PR 2 in review"). Add "· No stack — declined" when the
-           user said no to a proposed stack. Per-PR detail lives on the PRs tab. -->
-      <span><b>PRs</b> 3 PRs on main · 2 stacked, 1 independent</span>
-      <!-- Issues: only when a task comes from one. Numbers, then how many tasks have none. -->
-      <span><b>Issues</b> #12, #15 · 1 task with no issue</span>
-    </div>
+    <div class="meta" id="h-meta"></div>
   </div>
-  <div class="tally">
-    <div class="t-open"><span class="n">4</span><span class="k">Open</span></div>
-    <div class="t-plan"><span class="n">0</span><span class="k">Plan submitted</span></div>
-    <div class="t-appr"><span class="n">0</span><span class="k">Approved</span></div>
-    <div class="t-fixed"><span class="n">0</span><span class="k">Fixed</span></div>
-  </div>
+  <div class="tally" id="tally"></div>
 </header>
 
-<!-- Delete any tab that this board does not need, and its panel with it.
-     Keep: Before you start, Jobs, PRs, Queue, Tasks. PRs stays whatever the PR shape:
-     one PR, independent PRs, a stack, or a mix. Issues stays whenever any task comes
-     from an issue; delete it, the Issue columns and the header's Issues line only when
-     none does. Optional: Manual tests, Method. -->
 <nav class="tabs" role="tablist" aria-label="Sections">
   <button class="tab" role="tab" id="tab-proto" aria-controls="p-proto" aria-selected="true">Before you start <span class="c">read first</span></button>
-  <button class="tab" role="tab" id="tab-issues" aria-controls="p-issues" aria-selected="false">Issues <span class="c">2 + no issue</span></button>
-  <button class="tab" role="tab" id="tab-jobs" aria-controls="p-jobs" aria-selected="false">Jobs <span class="c">3</span></button>
-  <button class="tab" role="tab" id="tab-prs" aria-controls="p-prs" aria-selected="false">PRs <span class="c">3 · 2 stacked</span></button>
-  <button class="tab" role="tab" id="tab-queue" aria-controls="p-queue" aria-selected="false">Queue <span class="c">4</span></button>
-  <button class="tab" role="tab" id="tab-tasks" aria-controls="p-tasks" aria-selected="false">Tasks <span class="c">4</span></button>
-  <button class="tab" role="tab" id="tab-tests" aria-controls="p-tests" aria-selected="false">Manual tests <span class="c">1</span></button>
+  <button class="tab" role="tab" id="tab-issues" aria-controls="p-issues" aria-selected="false">Issues <span class="c" data-count="issues"></span></button>
+  <button class="tab" role="tab" id="tab-jobs" aria-controls="p-jobs" aria-selected="false">Jobs <span class="c" data-count="jobs"></span></button>
+  <button class="tab" role="tab" id="tab-prs" aria-controls="p-prs" aria-selected="false">PRs <span class="c" data-count="prs"></span></button>
+  <button class="tab" role="tab" id="tab-queue" aria-controls="p-queue" aria-selected="false">Queue <span class="c" data-count="queue"></span></button>
+  <button class="tab" role="tab" id="tab-tasks" aria-controls="p-tasks" aria-selected="false">Tasks <span class="c" data-count="tasks"></span></button>
+  <button class="tab" role="tab" id="tab-tests" aria-controls="p-tests" aria-selected="false">Manual tests <span class="c" data-count="tests"></span></button>
+  <button class="tab" role="tab" id="tab-method" aria-controls="p-method" aria-selected="false">Method</button>
 </nav>
 
 
-<!-- ========== BEFORE YOU START ========== -->
+<!-- ========== BEFORE YOU START (the protocol; the same on every board) ========== -->
 <div class="panel" id="p-proto" role="tabpanel" aria-labelledby="tab-proto">
 
   <p class="lede">If you have been asked to work on this board, <strong>this page is the work — not the code change</strong>. You take the next task, job or PR from the <em>Jobs</em> tab — whichever the user asked for — write a proposal for each of its tasks in the shape below, update their rows, and <strong>follow the user's saved preferences</strong> on whether to wait for approval before touching any implementation file (by default you do). Every question was asked and answered before this board was published, so every task here is ready: approval is all it still needs.</p>
@@ -356,10 +605,10 @@
   <div class="note warn">
     <h3>The rule</h3>
     <p><b>The user's preferences come first.</b> Read <code>~/.claude/youssef-skills/preferences.md</code> before anything else. It says whether you wait for approval (<code>approval</code>), when you stop for review (<code>review</code>), and whether you commit or push (<code>commit</code>, <code>push</code>). A key that is missing is asked once and saved. The rules below are the defaults; where a preference says otherwise, it wins.</p>
-    <p><b>By default, no implementation before an approved plan.</b> Plan what the user asked for: <em>next task</em> is one task, <em>next job</em> one job, <em>next PR</em> every job in that PR. Read the tasks, read the code they cite, write the job header and one proposal per task, set the rows to <span class="pill plan">Plan submitted</span>, and stop for approval (<code>approval: wait</code>). Approval is the user saying so, in words, naming the task or its job — a silence, a thumbs-up on something else, or your own confidence that the fix is obvious are not approval. With <code>approval: proceed</code>, the presented tasks are approved by preference and implementation starts at once, except a High-risk task, which always waits for a yes in words.</p>
+    <p><b>By default, no implementation before an approved plan.</b> Plan what the user asked for: <em>next task</em> is one task, <em>next job</em> one job, <em>next PR</em> every job in that PR. Read the tasks, read the code they cite, write the job header and one proposal per task, set the tasks to <span class="pill plan">Plan submitted</span>, and stop for approval (<code>approval: wait</code>). Approval is the user saying so, in words, naming the task or its job — a silence, a thumbs-up on something else, or your own confidence that the fix is obvious are not approval. With <code>approval: proceed</code>, the presented tasks are approved by preference and implementation starts at once, except a High-risk task, which always waits for a yes in words.</p>
     <p><b>By default, implement one job at most, then stop for review</b> (<code>review: each-job</code>). However much was approved, implement one job (one task, if the user asked for a task), hand back its review, and wait for the user to say go on before the next. Only the user lifts this, in words or with their <code>review</code> preference (<code>each-pr</code>, <code>end</code>), and only as far as they say.</p>
     <p>Two things you <em>may</em> do without asking, because they are how the proposal gets written: <b>read anything</b>, and <b>run read-only checks</b> — greps, a throwaway probe in a scratch directory, a test suite that already exists. What you may not do is edit a file the fix would touch, or leave a scratch file behind in the repo.</p>
-    <p><b>If the task turns out to be wrong, say that instead of proposing a fix.</b> A proposal that opens "this does not hold, here is why" is a good outcome and finishes the task — set the row to <span class="pill refuted">Refuted</span> or <span class="pill byd">By design</span> with the evidence.</p>
+    <p><b>If the task turns out to be wrong, say that instead of proposing a fix.</b> A proposal that opens "this does not hold, here is why" is a good outcome and finishes the task — set it to <span class="pill refuted">Refuted</span> or <span class="pill byd">By design</span> with the evidence.</p>
   </div>
 
   <section class="group">
@@ -417,481 +666,604 @@
       <thead><tr><th>Status</th><th>Means</th><th>Set it when</th></tr></thead>
       <tbody>
         <tr class="s-open"><td class="st"><span class="pill open">Open</span></td><td class="what"><span class="d">Confirmed, nobody is on it.</span></td><td class="ev">The resting state. Also where a task goes back if a plan is rejected.</td></tr>
-        <tr class="s-plan"><td class="st"><span class="pill plan">Plan submitted</span></td><td class="what"><span class="d">A proposal exists and is waiting on the user.</span></td><td class="ev">The moment you present the proposal. Put the effort and risk letters in the row so the queue reads without opening each plan.</td></tr>
+        <tr class="s-plan"><td class="st"><span class="pill plan">Plan submitted</span></td><td class="what"><span class="d">A proposal exists and is waiting on the user.</span></td><td class="ev">The moment you present the proposal. Put the effort and risk letters on the task so the queue reads without opening each plan.</td></tr>
         <tr class="s-appr"><td class="st"><span class="pill appr">Approved</span></td><td class="what"><span class="d">Approved, and being implemented.</span></td><td class="ev">Only after the user approves, in words, or by their saved <code>approval: proceed</code> (never a High-risk task). The only status under which implementation files may be edited.</td></tr>
         <tr class="s-fixed"><td class="st"><span class="pill fixed">Fixed</span></td><td class="what"><span class="d">Changed, and the failure can no longer happen.</span></td><td class="ev">After verifying — not after writing the code. Evidence says what you ran and what it printed.</td></tr>
         <tr class="s-partial"><td class="st"><span class="pill partial">Partly fixed</span></td><td class="what"><span class="d">Some of it is addressed and the rest is not.</span></td><td class="ev">When scope was deliberately cut. Say which half is done — never leave a partial fix reading as Fixed.</td></tr>
-        <tr class="s-refuted"><td class="st"><span class="pill refuted">Refuted</span></td><td class="what"><span class="d">The mechanism was checked and does not hold.</span></td><td class="ev">Keep the row. A disproved issue that gets deleted is one the next reviewer finds again.</td></tr>
+        <tr class="s-refuted"><td class="st"><span class="pill refuted">Refuted</span></td><td class="what"><span class="d">The mechanism was checked and does not hold.</span></td><td class="ev">Keep the task. A disproved issue that gets deleted is one the next reviewer finds again.</td></tr>
         <tr class="s-byd"><td class="st"><span class="pill byd">By design</span></td><td class="what"><span class="d">Real behaviour, intended.</span></td><td class="ev">Same rule — keep it, with the evidence that it is deliberate.</td></tr>
         <tr class="s-defer"><td class="st"><span class="pill defer">Deferred</span></td><td class="what"><span class="d">Real, confirmed, and parked.</span></td><td class="ev">When the user parks a task rather than approving or rejecting its plan. It leaves the Queue with its plan intact and is <b>still an open exposure</b>.</td></tr>
-        <tr class="s-out"><td class="st"><span class="pill out">Assigned out</span></td><td class="what"><span class="d">Owned by someone else now.</span></td><td class="ev">Handed to another person or filed as an issue. Keeps its row and its plan; still open until that issue closes.</td></tr>
+        <tr class="s-out"><td class="st"><span class="pill out">Assigned out</span></td><td class="what"><span class="d">Owned by someone else now.</span></td><td class="ev">Handed to another person or filed as an issue. Keeps its task and its plan; still open until that issue closes.</td></tr>
       </tbody>
     </table></div>
   </section>
 
   <div class="note warn">
     <h3>Update the board in the same turn as the change</h3>
-    <p>A status is only useful if it is true right now, so the row moves <b>when the thing happens</b> — not at the end of a batch and not "once it is all done". Every move updates three things together: the <b>pill</b>, the <b>Evidence</b> cell (what you did and what proved it), and the <b>tally and chip counts</b> in the header, which are hand-maintained and will silently disagree with the rows if you skip them.</p>
-    <p>The <b>Queue</b> is maintained too: a task that reaches Fixed leaves it and the ranks close up. If fixing one task changes another's priority, say so and re-rank rather than leaving a stale order behind.</p>
+    <p>A status is only useful if it is true right now, so it moves <b>when the thing happens</b> — not at the end of a batch and not "once it is all done". <b>Everything is edited in one place: the <code>BOARD</code> data block at the top of this page's source.</b> Moving a task is changing its <code>status</code> and its <code>evidence</code>; every tab, the tally, the counts, the Queue ranks, its job's status and its PR's chips and progress are drawn from that. Add one dated line to <code>history</code> for the event, run <code>check-board.mjs</code>, and republish.</p>
     <p><b>Commits and pushes follow the user's preferences.</b> By default work lands uncommitted: no commit, push or PR unless the preferences or the user's words allow it. Republish to the same URL so the link keeps working.</p>
   </div>
 
-  <!-- HISTORY: the board's running log, for the next agent. Newest first, one <li> per
-       event, dated, in a sentence or two with the commit, PR or decision it produced.
-       Stays collapsed: never add `open`. The header meta says only where things stand now. -->
+  <div id="board-notes"></div>
+
   <section class="group" id="history">
     <div class="ghead"><h2>History</h2><span class="rule"></span><span class="n">for the agent · newest first</span></div>
-    <details class="hist">
-      <summary>Show 2 entries</summary>
-      <ol>
-        <li><time>DATE</time><span><b>Job A approved</b> with lane dir/; legacy decided as recommended.</span></li>
-        <li><time>DATE</time><span><b>Board published</b>: 4 tasks in 3 jobs, 3 PRs on main.</span></li>
-      </ol>
-    </details>
+    <details class="hist"><summary id="hist-summary"></summary><ol id="hist-list"></ol></details>
   </section>
 </div>
 
 
-<!-- ========== ISSUES (whenever any task comes from an issue) ==========
-     Issue -> task -> job -> PR. Read every title and state from the tracker
-     (gh issue view <n> --json title,state), never from memory; re-read at each PR handoff.
-     1. note warn, only when it applies: an issue closed while its bug still reproduces,
-        or a PR body that closes an issue it does not fully cover.
-     2. One section per issue: number linked, title, state. A row per task: task, pill,
-        the part of the issue it covers, job, PR. One line under it: which PR closes the
-        issue, or "no single PR closes it" and what is left.
-     3. An issue in scope with no task (closed as intended, refuted): its section, one line why.
-     4. "No issue": every task that traces to none, with where it came from.
-     Closing keyword: a PR body says "Closes #n" only when that PR finishes every remaining
-     part of #n; otherwise "Refs #n". Pills here move with the task's row elsewhere. -->
+<!-- ========== ISSUES (shown whenever BOARD.issues has entries) ========== -->
 <div class="panel" id="p-issues" role="tabpanel" aria-labelledby="tab-issues" hidden>
   <p class="lede">Where each piece of work comes from: <strong>issue → task → job → PR</strong>. Issue titles and states are read from the tracker. A task with no issue is in the last group, with where it came from.</p>
-
-  <div class="note warn">
-    <h3>Example warning: a PR would close an issue while part of it is open</h3>
-    <p>Shown only when it applies. For instance: a PR body says <code>Closes #15</code> while item 2 of #15 still waits on a decision, so merging it closes the issue early. Change the keyword to <code>Refs #15</code>, or settle item 2 first. Same box for an issue closed on the tracker whose bug still reproduces. Delete this note when nothing like it applies.</p>
-  </div>
-
-  <section class="group">
-    <div class="ghead"><h2><a href="https://github.com/OWNER/REPO/issues/12">#12</a>: issue title as the tracker shows it</h2><span class="rule"></span><span class="n">open · 2 tasks · PR 1</span></div>
-    <div class="tw"><table>
-      <thead><tr><th>Task</th><th>Status</th><th>Part of the issue</th><th>Job</th><th>PR</th></tr></thead>
-      <tbody>
-        <tr class="s-open"><td class="id">01<span class="src">item 1</span></td><td class="st"><span class="pill open">Open</span></td><td class="what"><span class="d">One line: the part of the issue this task covers.</span></td><td class="iss">A</td><td class="iss">PR 1</td></tr>
-        <tr class="s-open"><td class="id">03<span class="src">item 2</span></td><td class="st"><span class="pill open">Open</span></td><td class="what"><span class="d">One line: the part of the issue this task covers.</span></td><td class="iss">A</td><td class="iss">PR 1</td></tr>
-      </tbody>
-    </table></div>
-    <p class="cfg-note">PR 1 closes #12: it covers every item.</p>
-  </section>
-
-  <section class="group">
-    <div class="ghead"><h2><a href="https://github.com/OWNER/REPO/issues/15">#15</a>: issue title as the tracker shows it</h2><span class="rule"></span><span class="n">open · 1 task · PR 2</span></div>
-    <div class="tw"><table>
-      <thead><tr><th>Task</th><th>Status</th><th>Part of the issue</th><th>Job</th><th>PR</th></tr></thead>
-      <tbody>
-        <tr class="s-open"><td class="id">02<span class="src">item 1</span></td><td class="st"><span class="pill open">Open</span></td><td class="what"><span class="d">One line: the part of the issue this task covers.</span></td><td class="iss">B</td><td class="iss">PR 2</td></tr>
-      </tbody>
-    </table></div>
-    <p class="cfg-note">No single PR closes #15: item 2 waits on a decision. PR 2 says <code>Refs #15</code>.</p>
-  </section>
-
-  <section class="group">
-    <div class="ghead"><h2>No issue</h2><span class="rule"></span><span class="n">1 task</span></div>
-    <div class="tw"><table>
-      <thead><tr><th>Task</th><th>Status</th><th>Where it came from</th><th>Job</th><th>PR</th></tr></thead>
-      <tbody>
-        <tr class="s-open"><td class="id">04</td><td class="st"><span class="pill open">Open</span></td><td class="what"><span class="d">One line naming the task.</span><span class="f">Origin: a side catch while checking task 02 / the user asked on DATE / a PR review.</span></td><td class="iss">C</td><td class="iss">PR 3</td></tr>
-      </tbody>
-    </table></div>
-  </section>
+  <div id="issues-root"></div>
 </div>
 
 
-<!-- ========== JOBS ==========
-     One row per job, in rank order (a job ranks by its highest-ranked task).
-     Each job's PR sits under its letter (<span class="src">PR 1</span>), always.
-     With a stack, that chain's jobs go in PR order.
-     The job's pill is the least-advanced status among its tasks; finished jobs keep
-     their row and their review. -->
+<!-- ========== JOBS ========== -->
 <div class="panel" id="p-jobs" role="tabpanel" aria-labelledby="tab-jobs" hidden>
   <p class="lede">Tasks are worked in <strong>jobs</strong>: groups that share files or a seam, implemented together and handed back as one change the user can review in one sitting. Take the top job that is not <span class="pill fixed">Fixed</span>.</p>
-
   <div class="tw"><table>
-    <thead><tr><th>Job</th><th>Issue</th><th>Status</th><th>Tasks &amp; why together</th><th>Files touched</th><th>Effort · Risk</th><th>Review</th></tr></thead>
-    <tbody>
-      <!-- Issue cell: each issue the job's tasks come from, linked; "none" plus the origin for a task with none. -->
-      <tr class="s-open"><td class="id">A<span class="src">PR 1</span></td><td class="iss"><a href="https://github.com/OWNER/REPO/issues/12">#12</a></td><td class="st"><span class="pill open">Open</span></td><td class="what"><span class="d">01, 03 — one line naming what the job fixes.</span><span class="f">Why these belong together: the file or seam they share.</span></td><td class="loc"><b>file.py</b><br>other_file.ts</td><td class="ev">—</td><td class="ev">After implementation: per-task <code>file:line</code>, read order, proof, <code>git diff -- &lt;files&gt;</code>.</td></tr>
-      <tr class="s-open"><td class="id">B<span class="src">PR 2</span></td><td class="iss"><a href="https://github.com/OWNER/REPO/issues/15">#15</a></td><td class="st"><span class="pill open">Open</span></td><td class="what"><span class="d">02 — a job of one.</span><span class="f">Why it stands alone: High risk, another lane, or nothing shares its files.</span></td><td class="loc"><b>file.go</b></td><td class="ev">—</td><td class="ev">—</td></tr>
-      <tr class="s-open"><td class="id">C<span class="src">PR 3</span></td><td class="iss"><span class="none">none<br>(side catch)</span></td><td class="st"><span class="pill open">Open</span></td><td class="what"><span class="d">04 — unrelated to A and B.</span><span class="f">Lands in an independent PR: nothing in it depends on PR 1 or PR 2.</span></td><td class="loc"><b>other_dir/file.sql</b></td><td class="ev">—</td><td class="ev">—</td></tr>
-    </tbody>
+    <thead><tr><th>Job</th><th class="col-issue">Issue</th><th>Status</th><th>Tasks &amp; why together</th><th>Files touched</th><th>Effort · Risk</th><th>Review</th></tr></thead>
+    <tbody id="jobs-body"></tbody>
   </table></div>
 </div>
 
 
-<!-- ========== PRS (on every board; never deleted because nothing is stacked) ==========
-     1. Overview table: every PR with its shape, branch -> target, what it builds on
-        ("—" for independent), its jobs, and per issue whether it closes or only addresses
-        it ("closes" only when it finishes every remaining part; see the Issues tab).
-     2. One line per PR on why it is independent or what it builds on.
-     3. Chains, each with a .chain-h label and its own <ol class="stack">: base line
-        first, then its PRs. A stack is one chain, each PR targeting the item above it.
-        An independent PR is a chain of one. One PR for the whole board is one chain of one.
-     Shape pill on every PR: pill shape-ind "Independent" or pill shape-stack "Stacked".
-     A PR stays Independent until the user says yes to a stack.
-     Per PR, the li class and the status pill move together:
-       p-planned / pill pr-planned  Planned     — no job approved yet
-       p-prog    / pill pr-prog     In progress — its first task approved
-       p-ready   / pill pr-ready    Ready       — config here (body included), short fields in chat
-       p-opened  / pill pr-opened   Opened #n   — user opened it; link the title
-       p-merged  / pill pr-merged   Merged
-     Progress = jobs Fixed / jobs in the PR; set the bar width to the same fraction.
-     Config from the start: head branch, target, title, create command, draft, merge method.
-     Create: "git switch -c <branch> --no-track origin/<base>" for an independent PR or PR 1
-     of a stack; "git switch -c <branch> --no-track" from the PR below for a stacked PR.
-     ALWAYS --no-track: without it the base becomes the branch's upstream, and a push or
-     editor Sync lands the commits on the base itself instead of in a PR targeting it.
-     Draft: "no" for an independent PR (it builds on nothing). For a stacked PR, "yes"
-     unless every PR it builds on is merge-ready as it stands, or the whole stack
-     is complete; the .cfg-note under it says why. Re-check it when a PR it builds on is approved,
-     merged or synced, and when the last handoff completes the stack.
-     PR 1 of a stack only: its body opens with "## Stack overview" (the whole stack, one
-     line per PR), then its own sections. Every other PR starts at "## Summary"; an
-     independent PR's "## Stack" line says it is independent.
-     Body: fill at handoff. The short fields match what was given in chat; the body is
-     written ONLY here, never in chat. HTML-escape it (& < >) inside the <pre> so Copy
-     gives the exact Markdown. Never add `open` to a .cfg <details>: every PR config
-     stays collapsed, for every PR and every status, Ready and Merged included. The
-     script also collapses any that arrive open.
-     Base line: for a stack, the latest base probe ("N commits ahead of PR 1 · merges
-     cleanly — no action needed"); add class "warn" to .probe when it reports a conflict.
-     For an independent PR, the base commit it branches from.
-     Sync line: the base commit the PR is synced with and the last sync (what was merged,
-     decisions, checks). Add class "warn" while a sync is needed or a cascade stopped here. -->
+<!-- ========== PRS (on every board) ========== -->
 <div class="panel" id="p-prs" role="tabpanel" aria-labelledby="tab-prs" hidden>
   <p class="lede">Every job lands in one PR. <strong>Stacked</strong> PRs target the PR below them and are merged in order; <strong>independent</strong> PRs branch from the base, target it, and merge in any order. Land every PR with the merge method in its config: a <strong>merge commit</strong> when the repo allows it. A stack is kept in sync <strong>one PR at a time</strong>, by <strong>merging</strong> (rebasing only when the user asks), and only when the base probe or a squash landing calls for it. The config under each PR is what to paste when you open it; every field has its own copy button.</p>
 
   <section class="group">
-    <div class="ghead"><h2>Overview</h2><span class="rule"></span><span class="n">3 PRs · 2 stacked · 1 independent</span></div>
+    <div class="ghead"><h2>Overview</h2><span class="rule"></span><span class="n" id="prs-summary"></span></div>
     <div class="tw"><table>
-      <thead><tr><th>PR</th><th>Shape</th><th>Branch → target</th><th>Builds on</th><th>Jobs</th><th>Issues</th></tr></thead>
-      <tbody>
-        <tr><td class="id">1</td><td class="st"><span class="pill shape-stack">Stacked</span></td><td class="loc"><b>topic/1-slug</b> → main</td><td class="ev">— (bottom of chain 1)</td><td class="what"><span class="d">A</span></td><td class="ev">closes #12</td></tr>
-        <tr><td class="id">2</td><td class="st"><span class="pill shape-stack">Stacked</span></td><td class="loc"><b>topic/2-slug</b> → topic/1-slug</td><td class="ev">PR 1</td><td class="what"><span class="d">B</span></td><td class="ev">addresses #15 (item 1; item 2 open)</td></tr>
-        <tr><td class="id">3</td><td class="st"><span class="pill shape-ind">Independent</span></td><td class="loc"><b>other/fix-slug</b> → main</td><td class="ev">—</td><td class="what"><span class="d">C</span></td><td class="ev">none (task 04 has no issue)</td></tr>
-      </tbody>
+      <thead><tr><th>PR</th><th>Shape</th><th>Branch → target</th><th>Builds on</th><th>Jobs</th><th class="col-issue">Issues</th></tr></thead>
+      <tbody id="prs-body"></tbody>
     </table></div>
   </section>
 
   <div class="note">
     <h3>Why each PR is stacked or independent</h3>
-    <ul>
-      <li><b>PR 1 → PR 2 (stacked)</b>: job B calls what job A adds, so PR 2 cannot build until PR 1's change is under it.</li>
-      <li><b>PR 3 (independent)</b>: job C touches nothing PR 1 or PR 2 reads or writes.</li>
-    </ul>
+    <ul id="prs-why"></ul>
   </div>
 
-  <p class="chain-h"><b>Chain 1</b> stacked · 2 PRs · merge in order</p>
-  <ol class="stack">
-    <li class="base"><div class="basebox">base <b>main</b> @ abc1234<span class="probe">Checked DATE · main is 0 commits ahead of PR 1 · merges cleanly — no action needed</span></div></li>
-
-    <li class="p-planned">
-      <div class="pr">
-        <div class="pr-head">
-          <span class="pr-n">PR 1 / 3</span>
-          <span class="pill shape-stack">Stacked</span>
-          <span class="pill pr-planned">Planned</span>
-          <span class="pr-title">PR title, as it will be opened</span>
-        </div>
-        <div class="pr-branch"><code>topic/1-slug</code> → <code>main</code></div>
-        <div class="pr-prog"><div class="bar"><span style="width:0%"></span></div><span>0 / 1 jobs fixed · 0 / 2 tasks</span></div>
-        <div class="pr-sync"><b>Synced with</b> main @ abc1234 · never re-synced</div>
-        <div class="pr-jobs">
-          <span class="pr-job"><span class="dot open"></span><b>Job A</b> tasks 01, 03</span>
-        </div>
-        <details class="cfg">
-          <summary>PR config</summary>
-          <div class="cfg-row"><span class="cfg-k">Head branch</span><code class="cfg-v">topic/1-slug</code><button class="copy" type="button">Copy</button></div>
-          <div class="cfg-row"><span class="cfg-k">Target</span><code class="cfg-v">main</code><button class="copy" type="button">Copy</button></div>
-          <div class="cfg-row"><span class="cfg-k">Title</span><code class="cfg-v">PR title, as it will be opened</code><button class="copy" type="button">Copy</button></div>
-          <div class="cfg-row"><span class="cfg-k">Create</span><code class="cfg-v">git switch -c topic/1-slug --no-track origin/main</code><button class="copy" type="button">Copy</button></div>
-          <div class="cfg-row block"><span class="cfg-k">Body</span><button class="copy" type="button">Copy</button><pre class="cfg-v">## Stack overview
-Two or three sentences: what the whole stack does, and why it is split.
-
-1. **PR 1 — topic/1-slug (this PR):** its responsibility, in one line.
-2. **PR 2 — topic/2-slug:** its responsibility, in one line.
-
----
-
-## Summary
-One to three sentences on this PR.
-
-Closes #12
-
-## Stack
-PR 1 of 2 in this stack — targets main. PR 2 (topic/2-slug) builds on this.
-
-## Changes
-- 01 — what changed, in which file.
-- 03 — what changed, in which file.
-
-## How to review
-Start at file.py, then other_file.ts.
-
-## Testing
-- 01: `command` → what it printed
-- Whole PR: `command` → what it printed
-
-## Not in this PR
-- Anything a reviewer might expect here.</pre></div>
-          <div class="cfg-row"><span class="cfg-k">Draft</span><code class="cfg-v">no</code><button class="copy" type="button">Copy</button></div>
-          <p class="cfg-note">Not a draft: PR 1 builds on nothing.</p>
-          <div class="cfg-row"><span class="cfg-k">Merge method</span><code class="cfg-v">merge commit</code><button class="copy" type="button">Copy</button></div>
-          <div class="cfg-row"><span class="cfg-k">Next branch</span><code class="cfg-v">topic/2-slug</code><button class="copy" type="button">Copy</button></div>
-          <p class="cfg-note">Labels and reviewers appear only when the repo shows them. Commit this PR's work before creating the next branch.</p>
-        </details>
-      </div>
-    </li>
-
-    <li class="p-planned">
-      <div class="pr">
-        <div class="pr-head">
-          <span class="pr-n">PR 2 / 3</span>
-          <span class="pill shape-stack">Stacked</span>
-          <span class="pill pr-planned">Planned</span>
-          <span class="pr-title">PR title, as it will be opened</span>
-        </div>
-        <div class="pr-branch"><code>topic/2-slug</code> → <code>topic/1-slug</code></div>
-        <div class="pr-prog"><div class="bar"><span style="width:0%"></span></div><span>0 / 1 jobs fixed · 0 / 1 tasks</span></div>
-        <div class="pr-sync"><b>Synced with</b> topic/1-slug @ def5678 · never re-synced</div>
-        <div class="pr-jobs">
-          <span class="pr-job"><span class="dot open"></span><b>Job B</b> task 02</span>
-        </div>
-        <details class="cfg">
-          <summary>PR config</summary>
-          <div class="cfg-row"><span class="cfg-k">Head branch</span><code class="cfg-v">topic/2-slug</code><button class="copy" type="button">Copy</button></div>
-          <div class="cfg-row"><span class="cfg-k">Target</span><code class="cfg-v">topic/1-slug</code><button class="copy" type="button">Copy</button></div>
-          <div class="cfg-row"><span class="cfg-k">Title</span><code class="cfg-v">PR title, as it will be opened</code><button class="copy" type="button">Copy</button></div>
-          <div class="cfg-row"><span class="cfg-k">Create</span><code class="cfg-v">git switch -c topic/2-slug --no-track</code><button class="copy" type="button">Copy</button></div>
-          <p class="cfg-note">Run from topic/1-slug once PR 1's work is committed.</p>
-          <div class="cfg-row"><span class="cfg-k">Draft</span><code class="cfg-v">yes</code><button class="copy" type="button">Copy</button></div>
-          <p class="cfg-note">Draft until PR 1 is merge-ready or the whole stack is complete. Body is written at handoff, once the PR's jobs are reviewed. Last PR in this chain.</p>
-          <div class="cfg-row"><span class="cfg-k">Merge method</span><code class="cfg-v">merge commit</code><button class="copy" type="button">Copy</button></div>
-        </details>
-      </div>
-    </li>
-  </ol>
-
-  <p class="chain-h"><b>Independent</b> 1 PR · merge in any order</p>
-  <ol class="stack">
-    <li class="base"><div class="basebox">base <b>main</b> @ abc1234<span class="probe">Branches from here · builds on no other PR</span></div></li>
-
-    <li class="p-planned">
-      <div class="pr">
-        <div class="pr-head">
-          <span class="pr-n">PR 3 / 3</span>
-          <span class="pill shape-ind">Independent</span>
-          <span class="pill pr-planned">Planned</span>
-          <span class="pr-title">PR title, as it will be opened</span>
-        </div>
-        <div class="pr-branch"><code>other/fix-slug</code> → <code>main</code></div>
-        <div class="pr-prog"><div class="bar"><span style="width:0%"></span></div><span>0 / 1 jobs fixed · 0 / 1 tasks</span></div>
-        <div class="pr-sync"><b>Synced with</b> main @ abc1234 · branch not created</div>
-        <div class="pr-jobs">
-          <span class="pr-job"><span class="dot open"></span><b>Job C</b> task 04</span>
-        </div>
-        <details class="cfg">
-          <summary>PR config</summary>
-          <div class="cfg-row"><span class="cfg-k">Head branch</span><code class="cfg-v">other/fix-slug</code><button class="copy" type="button">Copy</button></div>
-          <div class="cfg-row"><span class="cfg-k">Target</span><code class="cfg-v">main</code><button class="copy" type="button">Copy</button></div>
-          <div class="cfg-row"><span class="cfg-k">Title</span><code class="cfg-v">PR title, as it will be opened</code><button class="copy" type="button">Copy</button></div>
-          <div class="cfg-row"><span class="cfg-k">Create</span><code class="cfg-v">git switch -c other/fix-slug --no-track origin/main</code><button class="copy" type="button">Copy</button></div>
-          <div class="cfg-row"><span class="cfg-k">Draft</span><code class="cfg-v">no</code><button class="copy" type="button">Copy</button></div>
-          <p class="cfg-note">Not a draft: an independent PR builds on no other PR.</p>
-          <div class="cfg-row"><span class="cfg-k">Merge method</span><code class="cfg-v">merge commit</code><button class="copy" type="button">Copy</button></div>
-          <p class="cfg-note">Body is written here at handoff, once job C is reviewed; its "## Stack" line reads "Independent: targets main and builds on no other PR".</p>
-        </details>
-      </div>
-    </li>
-  </ol>
+  <div id="chains-root"></div>
 </div>
 
 
 <!-- ========== QUEUE ========== -->
 <div class="panel" id="p-queue" role="tabpanel" aria-labelledby="tab-queue" hidden>
   <p class="lede">Open tasks in the order they are meant to be worked. <strong>Rank is not severity</strong> — it is severity weighted by how much of the product the task actually reaches, how certain the diagnosis is, and how cheap the fix is. A task that reaches <span class="pill fixed">Fixed</span> leaves this tab and the ranks below close up.</p>
-
   <div class="tw"><table>
-    <thead><tr><th>Rank</th><th>#</th><th>Issue</th><th>Status</th><th>Task</th><th>Job</th><th>Lane</th><th>Effort · Risk</th></tr></thead>
-    <tbody>
-      <tr class="s-open"><td class="id">1</td><td class="id">01</td><td class="iss"><a href="https://github.com/OWNER/REPO/issues/12">#12</a></td><td class="st"><span class="pill open">Open</span></td><td class="what"><span class="d">One line naming the task.</span></td><td class="id">A</td><td class="loc">dir/</td><td class="ev">—</td></tr>
-      <tr class="s-open"><td class="id">2</td><td class="id">02</td><td class="iss"><a href="https://github.com/OWNER/REPO/issues/15">#15</a></td><td class="st"><span class="pill open">Open</span></td><td class="what"><span class="d">One line naming the task.</span></td><td class="id">B</td><td class="loc">dir/</td><td class="ev">—</td></tr>
-      <tr class="s-open"><td class="id">3</td><td class="id">03</td><td class="iss"><a href="https://github.com/OWNER/REPO/issues/12">#12</a></td><td class="st"><span class="pill open">Open</span></td><td class="what"><span class="d">One line naming the task.</span><span class="f">Pulled into job A: shares file.py with 01.</span></td><td class="id">A</td><td class="loc">dir/</td><td class="ev">—</td></tr>
-      <tr class="s-open"><td class="id">4</td><td class="id">04</td><td class="iss"><span class="none">none</span></td><td class="st"><span class="pill open">Open</span></td><td class="what"><span class="d">One line naming the task.</span></td><td class="id">C</td><td class="loc">other_dir/</td><td class="ev">—</td></tr>
-    </tbody>
+    <thead><tr><th>Rank</th><th>#</th><th class="col-issue">Issue</th><th>Status</th><th>Task</th><th>Job</th><th>Lane</th><th>Effort · Risk</th></tr></thead>
+    <tbody id="queue-body"></tbody>
   </table></div>
+  <p class="empty" id="queue-empty" hidden>Nothing left in the queue.</p>
 </div>
 
 
 <!-- ========== TASKS ========== -->
 <div class="panel" id="p-tasks" role="tabpanel" aria-labelledby="tab-tasks" hidden>
-
   <p class="lede">Every task, grouped by the area that owns it. <strong>Status is what is true in the tree right now</strong> — the Evidence column names the file and line that decided it, and what was run to prove a fix.</p>
-
-  <!-- Chip counts are hand-maintained too. Delete chips for statuses this board has none of. -->
-  <div class="filters">
-    <span class="flabel">Status</span>
-    <button class="chip" data-st="all" aria-pressed="true"><span class="dot all"></span>All 4</button>
-    <button class="chip" data-st="open" aria-pressed="false"><span class="dot open"></span>Open 4</button>
-    <button class="chip" data-st="plan" aria-pressed="false"><span class="dot plan"></span>Plan submitted 0</button>
-    <button class="chip" data-st="appr" aria-pressed="false"><span class="dot appr"></span>Approved 0</button>
-    <button class="chip" data-st="fixed" aria-pressed="false"><span class="dot fixed"></span>Fixed 0</button>
-  </div>
-
-  <!-- Group by area, or by issue when tasks come from issues: then each group's heading
-       links the issue ("#12: title"), and tasks with none go in a last "No issue" group. -->
-  <section class="group" data-group>
-    <div class="ghead"><h2>Area name</h2><span class="rule"></span><span class="n" data-gcount>4</span></div>
-    <div class="tw"><table>
-      <thead><tr><th>#</th><th>Status</th><th>Location</th><th>Issue &amp; failure</th><th>Evidence / decision</th></tr></thead>
-      <tbody>
-
-        <!-- ROW TEMPLATE. Keep `class="s-<st>"` and `data-st="<st>"` in sync —
-             the first colours the left edge, the second drives the filter chips. -->
-        <tr class="s-open" data-st="open">
-          <td class="id">01</td>
-          <td class="st">
-            <span class="pill open">Open</span>
-            <span class="sev crit">Critical</span>
-            <span class="sev">Effort — · Risk —</span>
-            <span class="sev">lane: dir/</span>
-          </td>
-          <td class="loc"><b>file.py</b>:120<br>other_file.ts:44</td>
-          <td class="what">
-            <span class="d">One sentence: what is wrong.</span>
-            <span class="f">Two or three sentences: the mechanism, in the plainest words that are still accurate. The full explanation goes in chat, not here.</span>
-          </td>
-          <td class="ev">What was read or run to decide this, with the line that settled it.</td>
-        </tr>
-
-        <tr class="s-open" data-st="open">
-          <td class="id">02</td>
-          <td class="st"><span class="pill open">Open</span><span class="sev high">Serious</span><span class="sev">Effort — · Risk —</span><span class="sev">lane: dir/</span></td>
-          <td class="loc"><b>file.go</b>:88</td>
-          <td class="what"><span class="d">One sentence: what is wrong.</span><span class="f">The mechanism, briefly.</span></td>
-          <td class="ev">Evidence.</td>
-        </tr>
-
-        <tr class="s-open" data-st="open">
-          <td class="id">03</td>
-          <td class="st"><span class="pill open">Open</span><span class="sev med">Warning</span><span class="sev">Effort — · Risk —</span><span class="sev">lane: dir/</span></td>
-          <td class="loc"><b>file.tsx</b>:12</td>
-          <td class="what"><span class="d">One sentence: what is wrong.</span><span class="f">The mechanism, briefly.</span></td>
-          <td class="ev">Evidence.</td>
-        </tr>
-
-        <tr class="s-open" data-st="open">
-          <td class="id">04</td>
-          <td class="st"><span class="pill open">Open</span><span class="sev low">Minor</span><span class="sev">Effort — · Risk —</span><span class="sev">lane: other_dir/</span></td>
-          <td class="loc"><b>other_dir/file.sql</b>:7</td>
-          <td class="what"><span class="d">One sentence: what is wrong.</span><span class="f">The mechanism, briefly.</span></td>
-          <td class="ev">Evidence.</td>
-        </tr>
-
-      </tbody>
-    </table></div>
-  </section>
-
+  <div class="filters" id="filters"></div>
+  <div id="tasks-root"></div>
   <p class="empty" id="no-match" hidden>No task in that state.</p>
 </div>
 
 
-<!-- ========== MANUAL TESTS (optional — delete the tab and this panel if unused) ========== -->
+<!-- ========== MANUAL TESTS (shown whenever BOARD.tests has entries) ========== -->
 <div class="panel" id="p-tests" role="tabpanel" aria-labelledby="tab-tests" hidden>
   <p class="lede">Checks that need a browser, a real provider, or a judgement call — none can be settled from a test runner.</p>
+  <div id="tests-root"></div>
+</div>
 
-  <div class="test"><div class="thead"><span class="tnum">01</span><span class="ttitle">What to do, as a title</span></div><div class="tbody">
-    <p>One or two sentences on what this proves and which task it belongs to.</p>
-    <ol>
-      <li>Step.</li>
-      <li>Step.</li>
-    </ol>
-    <div class="expect"><b>Expect:</b> what a pass looks like, concretely.</div>
-  </div></div>
+
+<!-- ========== METHOD (shown whenever BOARD.method is set) ========== -->
+<div class="panel" id="p-method" role="tabpanel" aria-labelledby="tab-method" hidden>
+  <div class="note" id="method-root"></div>
 </div>
 
 
 <footer>
-  Updated <b>DATE</b> · every status change updates the pill, the Evidence cell and the tally together.<br>
+  Updated <b id="f-updated"></b> · every board item is edited in one place, the <code>BOARD</code> data block, and every tab is drawn from it.<br>
   Commits, pushes and PRs follow the user's saved preferences; by default work lands uncommitted until they say so, in words.
 </footer>
 
 </div>
 
-<script>
-  (function () {
-    "use strict";
+<!-- The renderer. LB holds the pure part (vocabulary, checks, derived values) so
+     check-board.mjs can run the same checks without a browser; the drawing runs only
+     when there is a document. -->
+<script id="board-render">
+window.LB = (function () {
+  "use strict";
+  var STATUS = {
+    open: "Open", plan: "Plan submitted", appr: "Approved", fixed: "Fixed",
+    partial: "Partly fixed", refuted: "Refuted", byd: "By design", defer: "Deferred", out: "Assigned out"
+  };
+  var STATUS_ORDER = ["open", "plan", "appr", "partial", "fixed", "refuted", "byd", "defer", "out"];
+  // How far along a job is: its least-advanced task wins. Closed-without-a-fix statuses
+  // only decide a job's status when every task in it is closed that way.
+  var PROGRESS = ["open", "plan", "appr", "partial", "fixed"];
+  var QUEUED = ["open", "plan", "appr", "partial"];
+  // Closed without a fix: such a job or task stays on the board but leaves the PR's totals.
+  var CLOSED = ["refuted", "byd", "defer", "out"];
+  // A job whose every task is closed shows the one that still needs attention most, so a
+  // Deferred task (still an open exposure) is never hidden behind a Refuted one.
+  var CLOSED_PRIORITY = ["defer", "out", "refuted", "byd"];
+  var SEVERITY = { crit: "Critical", high: "Serious", med: "Warning", low: "Minor" };
+  var PR_STATUS = { planned: "Planned", prog: "In progress", ready: "Ready", opened: "Opened", merged: "Merged" };
+  var SHAPES = { stacked: "Stacked", independent: "Independent" };
 
-    // Tabs
+  function list(v) { return v == null ? [] : (Array.isArray(v) ? v : [v]); }
+  function arr(B, k) { return Array.isArray(B[k]) ? B[k] : []; }
+
+  function tasksOf(B, jobId) { return arr(B, "tasks").filter(function (t) { return t.job === jobId; }); }
+  function jobsOf(B, prN) { return arr(B, "jobs").filter(function (j) { return j.pr === prN; }); }
+
+  function jobStatus(B, jobId) {
+    var ts = tasksOf(B, jobId);
+    if (!ts.length) return "open";
+    var active = ts.filter(function (t) { return PROGRESS.indexOf(t.status) >= 0; });
+    if (active.length) {
+      return active.reduce(function (lo, t) {
+        return PROGRESS.indexOf(t.status) < PROGRESS.indexOf(lo) ? t.status : lo;
+      }, "fixed");
+    }
+    var closed = CLOSED_PRIORITY.filter(function (s) { return ts.some(function (t) { return t.status === s; }); });
+    return closed.length ? closed[0] : ts[0].status;
+  }
+
+  // A PR's progress. Jobs and tasks closed without a fix are counted apart, not in the
+  // totals, so a PR whose every job was refuted or parked reads 0 / 0 with N closed.
+  function prProgress(B, prN) {
+    var jobs = jobsOf(B, prN);
+    var tasks = [].concat.apply([], jobs.map(function (j) { return tasksOf(B, j.id); }));
+    var live = jobs.filter(function (j) { return CLOSED.indexOf(jobStatus(B, j.id)) < 0; });
+    var liveTasks = tasks.filter(function (t) { return CLOSED.indexOf(t.status) < 0; });
+    return {
+      jobsFixed: live.filter(function (j) { return jobStatus(B, j.id) === "fixed"; }).length,
+      jobsTotal: live.length,
+      jobsClosed: jobs.length - live.length,
+      tasksFixed: liveTasks.filter(function (t) { return t.status === "fixed"; }).length,
+      tasksTotal: liveTasks.length,
+      tasksClosed: tasks.length - liveTasks.length,
+      // Closed tasks inside jobs that still count, e.g. one refuted task in a job being fixed.
+      looseClosed: [].concat.apply([], live.map(function (j) { return tasksOf(B, j.id); }))
+        .filter(function (t) { return CLOSED.indexOf(t.status) >= 0; }).length
+    };
+  }
+
+  function queue(B) {
+    return arr(B, "tasks").filter(function (t) { return QUEUED.indexOf(t.status) >= 0; })
+      .slice().sort(function (a, b) { return (a.rank || 0) - (b.rank || 0); });
+  }
+
+  function counts(B) {
+    var c = {};
+    STATUS_ORDER.forEach(function (s) { c[s] = 0; });
+    arr(B, "tasks").forEach(function (t) { if (c[t.status] != null) c[t.status]++; });
+    return c;
+  }
+
+  // Every problem in the data, as plain sentences. bodies: the PR numbers that have a
+  // body block. An empty list means the board is sound.
+  function problems(B, bodies) {
+    var out = [];
+    if (!B || typeof B !== "object") return ["BOARD is missing: the data block did not run."];
+    var tasks = arr(B, "tasks"), jobs = arr(B, "jobs"), prs = arr(B, "prs");
+    var chains = arr(B, "chains"), issues = arr(B, "issues");
+    function dupes(items, key, what) {
+      var seen = {};
+      items.forEach(function (x) {
+        var k = x[key];
+        if (k == null || k === "") out.push(what + " with no " + key + ".");
+        else if (seen[k]) out.push("Two " + what + "s share " + key + " " + k + ".");
+        seen[k] = true;
+      });
+    }
+    dupes(tasks, "id", "task"); dupes(jobs, "id", "job"); dupes(prs, "n", "PR");
+    dupes(chains, "id", "chain"); dupes(issues, "n", "issue");
+    var jobIds = jobs.map(function (j) { return j.id; });
+    var prNs = prs.map(function (p) { return p.n; });
+    var chainIds = chains.map(function (c) { return c.id; });
+    var issueNs = issues.map(function (i) { return i.n; });
+    var ranks = {};
+    tasks.forEach(function (t) {
+      var w = "Task " + t.id;
+      if (!STATUS[t.status]) out.push(w + ": unknown status \"" + t.status + "\" (use " + STATUS_ORDER.join(", ") + ").");
+      if (t.severity != null && !SEVERITY[t.severity]) out.push(w + ": unknown severity \"" + t.severity + "\".");
+      if (t.severityWas != null && !SEVERITY[t.severityWas]) out.push(w + ": unknown severityWas \"" + t.severityWas + "\".");
+      if (jobIds.indexOf(t.job) < 0) out.push(w + ": job \"" + t.job + "\" is not in jobs.");
+      if (!t.area) out.push(w + ": no area (its group on the Tasks tab).");
+      list(t.issue).forEach(function (n) {
+        if (issueNs.indexOf(n) < 0) out.push(w + ": issue #" + n + " is not in issues.");
+      });
+      if (!list(t.issue).length && !t.origin && issues.length) out.push(w + ": no issue and no origin.");
+      if (QUEUED.indexOf(t.status) >= 0) {
+        if (typeof t.rank !== "number") out.push(w + ": no rank, so the Queue cannot place it.");
+        else if (ranks[t.rank]) out.push("Tasks " + ranks[t.rank] + " and " + t.id + " share rank " + t.rank + ".");
+        else ranks[t.rank] = t.id;
+      }
+    });
+    jobs.forEach(function (j) {
+      if (prNs.indexOf(j.pr) < 0) out.push("Job " + j.id + ": PR " + j.pr + " is not in prs.");
+      if (!tasksOf(B, j.id).length) out.push("Job " + j.id + " has no tasks.");
+    });
+    prs.forEach(function (p) {
+      var w = "PR " + p.n;
+      if (!PR_STATUS[p.status]) out.push(w + ": unknown status \"" + p.status + "\" (use " + Object.keys(PR_STATUS).join(", ") + ").");
+      if (!SHAPES[p.shape]) out.push(w + ": unknown shape \"" + p.shape + "\" (stacked or independent).");
+      if (chainIds.indexOf(p.chain) < 0) out.push(w + ": chain \"" + p.chain + "\" is not in chains.");
+      if (!jobsOf(B, p.n).length) out.push(w + " has no jobs.");
+      var words = String(p.create || "").split(/\s+/);
+      if (!p.create) out.push(w + " has no create command.");
+      else if (words.indexOf("--no-track") < 0 || words.indexOf("--track") >= 0) out.push(w + ": its create command needs --no-track, and no --track.");
+      if ((p.status === "opened" || p.status === "merged") && !p.gh) out.push(w + " is " + p.status + " but has no gh number.");
+      if (p.status === "ready" && list(bodies).indexOf(p.n) < 0) out.push(w + " is ready but has no body block.");
+      list(p.closes).concat(list(p.refs)).forEach(function (n) {
+        if (issueNs.indexOf(n) < 0) out.push(w + ": issue #" + n + " is not in issues.");
+      });
+    });
+    chains.forEach(function (c) {
+      if (!prs.some(function (p) { return p.chain === c.id; })) out.push("Chain " + c.id + " has no PRs.");
+    });
+    list(bodies).forEach(function (n, i) {
+      if (prNs.indexOf(n) < 0) out.push("A PR body block names PR " + n + ", which is not in prs.");
+      if (list(bodies).indexOf(n) < i) out.push("Two body blocks name PR " + n + ".");
+    });
+    return out;
+  }
+
+  // The status a PR shows: "planned" turns into In progress by itself once any of its
+  // tasks is approved or further along, so only the handoff steps are written by hand.
+  function prStatus(B, p) {
+    if (p.status !== "planned") return p.status;
+    var started = jobsOf(B, p.n).some(function (j) {
+      return tasksOf(B, j.id).some(function (t) { return ["appr", "partial", "fixed"].indexOf(t.status) >= 0; });
+    });
+    return started ? "prog" : "planned";
+  }
+
+  return {
+    STATUS: STATUS, STATUS_ORDER: STATUS_ORDER, SEVERITY: SEVERITY, PR_STATUS: PR_STATUS, SHAPES: SHAPES, CLOSED: CLOSED,
+    list: list, arr: arr, tasksOf: tasksOf, jobsOf: jobsOf, jobStatus: jobStatus, prProgress: prProgress, prStatus: prStatus, queue: queue,
+    counts: counts, problems: problems
+  };
+})();
+
+if (typeof document !== "undefined") (function () {
+  "use strict";
+  var LB = window.LB, B = window.BOARD;
+  var $ = function (id) { return document.getElementById(id); };
+  if (!B || typeof B !== "object") {
+    // The data block threw (a syntax error, or "</script" inside a field) or set nothing.
+    var box = $("board-error");
+    box.innerHTML = "<b>The BOARD data block did not run</b> — look for a syntax error, or \"&lt;/script\" inside a field. " +
+      "Run <code>check-board.mjs</code> on this file for the error.";
+    box.hidden = false;
+    return;
+  }
+  var arr = function (k) { return LB.arr(B, k); };
+  function esc(s) {
+    return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  }
+  function html(s) { return s == null ? "" : String(s); }
+  function pill(st) { return '<span class="pill ' + esc(st) + '">' + esc(LB.STATUS[st] || st) + "</span>"; }
+  function issueLink(n) {
+    var i = arr("issues").filter(function (x) { return x.n === n; })[0];
+    return i && i.url ? '<a href="' + esc(i.url) + '">#' + n + "</a>" : "#" + n;
+  }
+  // Linked issue numbers, then "none (origin)" when a task, or one of a job's tasks, has none.
+  function issueCell(nums, noneOrigin) {
+    var parts = nums.map(issueLink);
+    if (noneOrigin !== undefined) parts.push('<span class="none">none' + (noneOrigin ? "<br>(" + html(noneOrigin) + ")" : "") + "</span>");
+    return parts.join(", ");
+  }
+  function effortRisk(t) {
+    return t.effort && t.effort !== "—" ? esc(t.effort) + " · " + esc(t.risk || "—") : "—";
+  }
+  function uniq(xs) { return xs.filter(function (x, i) { return xs.indexOf(x) === i; }); }
+  function jobIssues(j) {
+    return uniq([].concat.apply([], LB.tasksOf(B, j.id).map(function (t) { return LB.list(t.issue); })));
+  }
+  function prOf(n) { return arr("prs").filter(function (p) { return p.n === n; })[0]; }
+  function jobById(id) { return arr("jobs").filter(function (j) { return j.id === id; })[0]; }
+  var bodies = {}, bodyList = [];
+  Array.prototype.slice.call(document.querySelectorAll('script[data-pr-body]')).forEach(function (s) {
+    var n = Number(s.getAttribute("data-pr-body"));
+    bodyList.push(n);
+    // A body writes "<\/script" for a literal tag, since "</script" would end its block.
+    bodies[n] = s.textContent.replace(/^\n/, "").replace(/<\\(\/script)/gi, "<$1");
+  });
+
+  function showProblems(list) {
+    if (!list.length) return;
+    var box = $("board-error");
+    box.innerHTML = "<b>The board data has " + list.length + " problem" + (list.length > 1 ? "s" : "") +
+      "</b> — fix them in the BOARD block:<ul>" + list.map(function (p) { return "<li>" + esc(p) + "</li>"; }).join("") + "</ul>";
+    box.hidden = false;
+  }
+
+  var hasIssues = arr("issues").length > 0;
+
+  function drawHeader() {
+    var h = B.header || {};
+    $("h-eyebrow").textContent = h.eyebrow || "";
+    $("h-title").textContent = h.title || "";
+    $("h-sub").innerHTML = LB.list(h.sub).map(function (s) { return '<p class="sub">' + html(s) + "</p>"; }).join("");
+    $("h-meta").innerHTML = LB.list(h.meta).map(function (m) { return "<span><b>" + esc(m[0]) + "</b> " + html(m[1]) + "</span>"; }).join("");
+    var c = LB.counts(B);
+    $("tally").innerHTML = LB.STATUS_ORDER.filter(function (s) {
+      return ["open", "plan", "appr", "fixed"].indexOf(s) >= 0 || c[s] > 0;
+    }).map(function (s) {
+      return '<div class="t-' + s + '"><span class="n">' + c[s] + '</span><span class="k">' + esc(LB.STATUS[s]) + "</span></div>";
+    }).join("");
+    $("f-updated").textContent = B.updated || "";
+  }
+
+  function drawCounts() {
+    var noIssue = arr("tasks").filter(function (t) { return !LB.list(t.issue).length; }).length;
+    var stacked = arr("prs").filter(function (p) { return p.shape === "stacked"; }).length;
+    var set = function (k, v) { var el = document.querySelector('[data-count="' + k + '"]'); if (el) el.textContent = v; };
+    set("issues", arr("issues").length + (noIssue ? " + no issue" : ""));
+    set("jobs", arr("jobs").length);
+    set("prs", arr("prs").length + (stacked ? " · " + stacked + " stacked" : ""));
+    set("queue", LB.queue(B).length);
+    set("tasks", arr("tasks").length);
+    set("tests", arr("tests").length);
+    $("tab-issues").hidden = !hasIssues;
+    $("tab-tests").hidden = !arr("tests").length;
+    $("tab-method").hidden = !B.method;
+    // With no issues on the board, the Issue columns go too.
+    Array.prototype.slice.call(document.querySelectorAll(".col-issue")).forEach(function (th) { th.hidden = !hasIssues; });
+  }
+
+  function drawProto() {
+    $("board-notes").innerHTML = arr("notes").map(function (n) {
+      return '<div class="note' + (n.warn ? " warn" : "") + '"><h3>' + esc(n.title) + "</h3>" + html(n.html) + "</div>";
+    }).join("");
+    var h = arr("history");
+    $("hist-summary").textContent = "Show " + h.length + " entr" + (h.length === 1 ? "y" : "ies");
+    $("hist-list").innerHTML = h.map(function (e) { return "<li><time>" + esc(e.date) + "</time><span>" + html(e.html) + "</span></li>"; }).join("");
+  }
+
+  function drawIssues() {
+    var rows = function (ts, originCol) {
+      return ts.map(function (t) {
+        var j = jobById(t.job);
+        var what = originCol
+          ? '<span class="d">' + html(t.title) + '</span><span class="f">Origin: ' + html(t.origin) + "</span>"
+          : '<span class="d">' + html(t.part || t.title) + "</span>";
+        return '<tr class="s-' + esc(t.status) + '"><td class="id">' + esc(t.id) + (t.item ? '<span class="src">' + esc(t.item) + "</span>" : "") +
+          '</td><td class="st">' + pill(t.status) + '</td><td class="what">' + what + '</td><td class="iss">' + esc(t.job) +
+          '</td><td class="iss">' + (j ? "PR " + esc(j.pr) : "") + "</td></tr>";
+      }).join("");
+    };
+    var table = function (head, body) {
+      return '<div class="tw"><table><thead><tr><th>Task</th><th>Status</th><th>' + head +
+        "</th><th>Job</th><th>PR</th></tr></thead><tbody>" + body + "</tbody></table></div>";
+    };
+    var out = arr("issueWarnings").map(function (w) {
+      return '<div class="note warn"><h3>' + esc(w.title) + "</h3><p>" + html(w.html) + "</p></div>";
+    }).join("");
+    out += arr("issues").map(function (i) {
+      var ts = arr("tasks").filter(function (t) { return LB.list(t.issue).indexOf(i.n) >= 0; });
+      var prs = uniq(ts.map(function (t) { var j = jobById(t.job); return j ? j.pr : null; }).filter(function (n) { return n != null; }))
+        .sort(function (a, b) { return a - b; }).map(function (n) { return "PR " + n; });
+      var n = [esc(i.state), ts.length + " task" + (ts.length === 1 ? "" : "s")].concat(prs).join(" · ");
+      return '<section class="group"><div class="ghead"><h2><a href="' + esc(i.url) + '">#' + i.n + "</a>: " + esc(i.title) +
+        '</h2><span class="rule"></span><span class="n">' + n + "</span></div>" +
+        (ts.length ? table("Part of the issue", rows(ts, false)) : "") +
+        (i.note ? '<p class="cfg-note">' + html(i.note) + "</p>" : "") + "</section>";
+    }).join("");
+    var none = arr("tasks").filter(function (t) { return !LB.list(t.issue).length; });
+    if (none.length) {
+      out += '<section class="group"><div class="ghead"><h2>No issue</h2><span class="rule"></span><span class="n">' +
+        none.length + " task" + (none.length === 1 ? "" : "s") + "</span></div>" + table("Where it came from", rows(none, true)) + "</section>";
+    }
+    $("issues-root").innerHTML = out;
+  }
+
+  function drawJobs() {
+    $("jobs-body").innerHTML = arr("jobs").map(function (j) {
+      var st = LB.jobStatus(B, j.id);
+      var ids = LB.tasksOf(B, j.id).map(function (t) { return t.id; }).join(", ");
+      var noIssue = LB.tasksOf(B, j.id).filter(function (t) { return !LB.list(t.issue).length; });
+      return '<tr class="s-' + esc(st) + '"><td class="id">' + esc(j.id) + '<span class="src">PR ' + esc(j.pr) + "</span></td>" +
+        (hasIssues ? '<td class="iss">' + issueCell(jobIssues(j), noIssue.length ? (noIssue[0].origin || "") : undefined) + "</td>" : "") +
+        '<td class="st">' + pill(st) + '</td><td class="what"><span class="d">' + esc(ids) + " — " + html(j.summary) +
+        '</span><span class="f">' + html(j.why) + '</span></td><td class="loc">' + html(j.files) +
+        '</td><td class="ev">' + esc(j.size || "—") + '</td><td class="ev">' + (j.review ? html(j.review) : "—") + "</td></tr>";
+    }).join("");
+  }
+
+  function drawQueue() {
+    var q = LB.queue(B);
+    $("queue-body").innerHTML = q.map(function (t, i) {
+      return '<tr class="s-' + esc(t.status) + '"><td class="id">' + (i + 1) + '</td><td class="id">' + esc(t.id) + "</td>" +
+        (hasIssues ? '<td class="iss">' + issueCell(LB.list(t.issue), LB.list(t.issue).length ? undefined : (t.origin || "")) + "</td>" : "") +
+        '<td class="st">' + pill(t.status) + '</td><td class="what"><span class="d">' + html(t.title) + "</span>" +
+        (t.queueNote ? '<span class="f">' + html(t.queueNote) + "</span>" : "") + '</td><td class="id">' + esc(t.job) +
+        '</td><td class="loc">' + esc(t.lane || "") + '</td><td class="ev">' + effortRisk(t) + "</td></tr>";
+    }).join("");
+    $("queue-empty").hidden = q.length > 0;
+  }
+
+  function drawTasks() {
+    var c = LB.counts(B);
+    var chips = '<span class="flabel">Status</span><button class="chip" data-st="all" aria-pressed="true"><span class="dot all"></span>All ' + arr("tasks").length + "</button>";
+    chips += LB.STATUS_ORDER.filter(function (s) { return c[s] > 0; }).map(function (s) {
+      return '<button class="chip" data-st="' + s + '" aria-pressed="false"><span class="dot ' + s + '"></span>' + esc(LB.STATUS[s]) + " " + c[s] + "</button>";
+    }).join("");
+    $("filters").innerHTML = chips;
+
+    var areas = uniq(arr("tasks").map(function (t) { return t.area; }));
+    $("tasks-root").innerHTML = areas.map(function (a) {
+      var ts = arr("tasks").filter(function (t) { return t.area === a; });
+      return '<section class="group" data-group><div class="ghead"><h2>' + esc(a) + '</h2><span class="rule"></span><span class="n" data-gcount>' +
+        ts.length + '</span></div><div class="tw"><table><thead><tr><th>#</th><th>Status</th><th>Location</th><th>Issue &amp; failure</th><th>Evidence / decision</th></tr></thead><tbody>' +
+        ts.map(function (t) {
+          var sev = (t.severityWas ? '<span class="sev was">' + esc(LB.SEVERITY[t.severityWas]) + "</span>" : "") +
+            (t.severity ? '<span class="sev ' + esc(t.severity) + '">' + esc(LB.SEVERITY[t.severity] || t.severity) + "</span>" : "");
+          return '<tr class="s-' + esc(t.status) + '" data-st="' + esc(t.status) + '"><td class="id">' + esc(t.id) +
+            '</td><td class="st">' + pill(t.status) + sev + '<span class="sev">Effort ' + esc(t.effort || "—") + " · Risk " + esc(t.risk || "—") +
+            "</span>" + (t.lane ? '<span class="sev">lane: ' + esc(t.lane) + "</span>" : "") +
+            '</td><td class="loc">' + html(t.loc) + '</td><td class="what"><span class="d">' + html(t.title) + '</span><span class="f">' +
+            html(t.detail) + '</span></td><td class="ev">' + html(t.evidence) + "</td></tr>";
+        }).join("") + "</tbody></table></div></section>";
+    }).join("");
+  }
+
+  function prStatusPill(p) {
+    var st = LB.prStatus(B, p), label = LB.PR_STATUS[st] || st;
+    if (st === "opened" && p.gh) label += " #" + p.gh + (p.draft === "yes" ? " · draft" : "");
+    if (st === "merged" && p.gh) label += " #" + p.gh;
+    // pr-st-<status>, not pr-<status>: .pr-prog is the progress row's class.
+    return '<span class="pill pr-st-' + esc(st) + '">' + esc(label) + "</span>";
+  }
+  function shapePill(p) {
+    return '<span class="pill ' + (p.shape === "stacked" ? "shape-stack" : "shape-ind") + '">' + esc(LB.SHAPES[p.shape] || p.shape) + "</span>";
+  }
+  function issuesNote(p) {
+    var parts = [];
+    if (LB.list(p.closes).length) parts.push("closes " + LB.list(p.closes).map(function (n) { return "#" + n; }).join(", "));
+    if (LB.list(p.refs).length) parts.push("refs " + LB.list(p.refs).map(function (n) { return "#" + n; }).join(", "));
+    return parts.join(" · ") || "none";
+  }
+  function chainPrs(id) { return arr("prs").filter(function (p) { return p.chain === id; }); }
+  function buildsOn(p) {
+    var ps = chainPrs(p.chain), i = ps.indexOf(p);
+    if (p.shape !== "stacked") return "—";
+    return i > 0 ? "PR " + ps[i - 1].n : "— (bottom of the chain)";
+  }
+  function cfgRow(k, v, block) {
+    return '<div class="cfg-row' + (block ? " block" : "") + '"><span class="cfg-k">' + esc(k) + "</span>" +
+      (block ? '<button class="copy" type="button">Copy</button><pre class="cfg-v">' + esc(v) + "</pre>"
+             : '<code class="cfg-v">' + esc(v) + '</code><button class="copy" type="button">Copy</button>') + "</div>";
+  }
+  function note(s) { return s ? '<p class="cfg-note">' + html(s) + "</p>" : ""; }
+
+  function drawPrs() {
+    var prs = arr("prs"), stacked = prs.filter(function (p) { return p.shape === "stacked"; }).length;
+    $("prs-summary").textContent = prs.length + " PR" + (prs.length === 1 ? "" : "s") + " · " + stacked + " stacked · " + (prs.length - stacked) + " independent";
+    $("prs-body").innerHTML = prs.map(function (p) {
+      return '<tr><td class="id">' + esc(p.n) + '</td><td class="st">' + shapePill(p) + '</td><td class="loc"><b>' + esc(p.branch) + "</b> → " + esc(p.target) +
+        '</td><td class="ev">' + esc(buildsOn(p)) + '</td><td class="what"><span class="d">' +
+        esc(LB.jobsOf(B, p.n).map(function (j) { return j.id; }).join(", ")) + "</span></td>" +
+        (hasIssues ? '<td class="ev">' + esc(issuesNote(p)) + "</td>" : "") + "</tr>";
+    }).join("");
+    $("prs-why").innerHTML = prs.map(function (p) {
+      return "<li><b>PR " + esc(p.n) + " (" + esc((LB.SHAPES[p.shape] || "").toLowerCase()) + ")</b>: " + html(p.why) + "</li>";
+    }).join("");
+
+    $("chains-root").innerHTML = arr("chains").map(function (c) {
+      var ps = chainPrs(c.id), isStack = ps.some(function (p) { return p.shape === "stacked"; });
+      var head = '<p class="chain-h"><b>' + esc(c.label) + "</b> " + (isStack ? "stacked · " : "") + ps.length + " PR" +
+        (ps.length === 1 ? "" : "s") + " · merge " + (isStack ? "in order" : "in any order") + "</p>";
+      var base = '<li class="base"><div class="basebox">base <b>' + esc(c.base) + "</b> @ " + esc(c.at) +
+        '<span class="probe' + (c.warn ? " warn" : "") + '">' + html(c.probe) + "</span></div></li>";
+      return head + '<ol class="stack">' + base + ps.map(function (p, i) {
+        var jobs = LB.jobsOf(B, p.n);
+        var pg = LB.prProgress(B, p.n);
+        var pct = pg.jobsTotal ? Math.round(pg.jobsFixed / pg.jobsTotal * 100) : 0;
+        var closedParts = [];
+        if (pg.jobsClosed) closedParts.push(pg.jobsClosed + " job" + (pg.jobsClosed === 1 ? "" : "s"));
+        if (pg.looseClosed) closedParts.push(pg.looseClosed + " task" + (pg.looseClosed === 1 ? "" : "s"));
+        var closedNote = closedParts.length ? " · " + closedParts.join(", ") + " closed without a fix" : "";
+        var progText = pg.jobsTotal
+          ? pg.jobsFixed + " / " + pg.jobsTotal + " jobs fixed · " + pg.tasksFixed + " / " + pg.tasksTotal + " tasks" + closedNote
+          : "0 / 0 jobs · nothing left to fix" + closedNote;
+        var title = p.url ? '<a href="' + esc(p.url) + '">' + esc(p.title) + "</a>" : esc(p.title);
+        var where = isStack && ps.length > 1 ? " · " + (i + 1) + " of " + ps.length : "";
+        var cfg = cfgRow("Head branch", p.branch) + cfgRow("Target", p.target) + cfgRow("Title", p.title);
+        if (p.create) cfg += cfgRow("Create", p.create) + note(p.createNote);
+        if (bodies[p.n] != null) cfg += cfgRow("Body", bodies[p.n], true);
+        if (p.draft) cfg += cfgRow("Draft", p.draft) + note(p.draftNote);
+        if (p.merge) cfg += cfgRow("Merge method", p.merge);
+        if (p.next) cfg += cfgRow("Next branch", p.next);
+        cfg += LB.list(p.notes).map(note).join("");
+        return '<li class="p-' + esc(LB.prStatus(B, p)) + '"><div class="pr"><div class="pr-head"><span class="pr-n">PR ' + esc(p.n) + where + "</span>" +
+          shapePill(p) + prStatusPill(p) + '<span class="pr-title">' + title + "</span></div>" +
+          '<div class="pr-branch"><code>' + esc(p.branch) + "</code> → <code>" + esc(p.target) + "</code></div>" +
+          '<div class="pr-prog"><div class="bar"><span style="width:' + pct + '%"></span></div><span>' + esc(progText) + "</span></div>" +
+          (p.sync ? '<div class="pr-sync' + (p.syncWarn ? " warn" : "") + '">' + html(p.sync) + "</div>" : "") +
+          '<div class="pr-jobs">' + jobs.map(function (j) {
+            var ts = LB.tasksOf(B, j.id), st = LB.jobStatus(B, j.id), closed = LB.CLOSED.indexOf(st) >= 0;
+            var ids = ts.map(function (t) { return t.id; });
+            // The tooltip: the job's status pill, then each task's; a closed job says it is left out of the totals.
+            var tip = '<span class="tip" role="tooltip"><span class="tip-row"><b>Job ' + esc(j.id) + "</b>" + pill(st) + "</span>" +
+              (closed ? '<span class="tip-note">Not counted in this PR\'s progress</span>' : "") + '<span class="tip-rule"></span>' +
+              ts.map(function (t) { return '<span class="tip-row"><span class="tip-id">' + esc(t.id) + "</span>" + pill(t.status) + "</span>"; }).join("") +
+              "</span>";
+            var label = "Job " + j.id + ": " + (LB.STATUS[st] || st) + "; " +
+              ts.map(function (t) { return t.id + " " + (LB.STATUS[t.status] || t.status); }).join(", ");
+            return '<span class="pr-job' + (closed ? " closed" : "") + '" tabindex="0" aria-label="' + esc(label) +
+              '"><span class="dot ' + esc(st) + '"></span><b>Job ' + esc(j.id) + "</b> " +
+              (ids.length === 1 ? "task " : "tasks ") + esc(ids.join(", ")) + tip + "</span>";
+          }).join("") + "</div>" +
+          // Every PR config starts collapsed, whatever its status; the reader opens the one they need.
+          '<details class="cfg"><summary>PR config</summary>' + cfg + "</details></div></li>";
+      }).join("") + "</ol>";
+    }).join("");
+  }
+
+  function drawTests() {
+    $("tests-root").innerHTML = arr("tests").map(function (t, i) {
+      return '<div class="test"><div class="thead"><span class="tnum">' + String(i + 1).padStart(2, "0") + '</span><span class="ttitle">' +
+        esc(t.title) + '</span></div><div class="tbody">' + (t.intro ? "<p>" + html(t.intro) + "</p>" : "") +
+        (LB.list(t.steps).length ? "<ol>" + LB.list(t.steps).map(function (s) { return "<li>" + html(s) + "</li>"; }).join("") + "</ol>" : "") +
+        (t.expect ? '<div class="expect"><b>Expect:</b> ' + html(t.expect) + "</div>" : "") + "</div></div>";
+    }).join("");
+    $("method-root").innerHTML = B.method ? html(B.method) : "";
+  }
+
+  function wire() {
     var tabs = Array.prototype.slice.call(document.querySelectorAll(".tab"));
     function select(tab) {
       tabs.forEach(function (t) {
         var on = t === tab;
         t.setAttribute("aria-selected", on ? "true" : "false");
-        var pane = document.getElementById(t.getAttribute("aria-controls"));
+        var pane = $(t.getAttribute("aria-controls"));
         if (pane) pane.hidden = !on;
       });
     }
     tabs.forEach(function (t) {
       t.addEventListener("click", function () { select(t); });
       t.addEventListener("keydown", function (e) {
-        var i = tabs.indexOf(t), n = tabs.length;
-        if (e.key === "ArrowRight") { tabs[(i + 1) % n].focus(); select(tabs[(i + 1) % n]); }
-        if (e.key === "ArrowLeft") { tabs[(i - 1 + n) % n].focus(); select(tabs[(i - 1 + n) % n]); }
+        var shown = tabs.filter(function (x) { return !x.hidden; });
+        var i = shown.indexOf(t), n = shown.length;
+        if (e.key === "ArrowRight") { shown[(i + 1) % n].focus(); select(shown[(i + 1) % n]); }
+        if (e.key === "ArrowLeft") { shown[(i - 1 + n) % n].focus(); select(shown[(i - 1 + n) % n]); }
       });
     });
 
     // Status filter chips. Group counts and the empty state follow the rows.
     var chips = Array.prototype.slice.call(document.querySelectorAll(".chip"));
-    var rows = Array.prototype.slice.call(document.querySelectorAll("tr[data-st]"));
+    var rows = Array.prototype.slice.call(document.querySelectorAll("#tasks-root tr[data-st]"));
     var groups = Array.prototype.slice.call(document.querySelectorAll("[data-group]"));
-    var none = document.getElementById("no-match");
-
-    function filter(st) {
-      rows.forEach(function (r) {
-        r.hidden = !(st === "all" || r.getAttribute("data-st") === st);
-      });
-      var any = false;
-      groups.forEach(function (g) {
-        var shown = g.querySelectorAll("tr[data-st]:not([hidden])").length;
-        g.hidden = shown === 0;
-        var c = g.querySelector("[data-gcount]");
-        if (c) c.textContent = shown;
-        if (shown) any = true;
-      });
-      if (none) none.hidden = any;
-    }
-
     chips.forEach(function (c) {
       c.addEventListener("click", function () {
+        var st = c.getAttribute("data-st");
         chips.forEach(function (o) { o.setAttribute("aria-pressed", o === c ? "true" : "false"); });
-        filter(c.getAttribute("data-st"));
+        rows.forEach(function (r) { r.hidden = !(st === "all" || r.getAttribute("data-st") === st); });
+        var any = false;
+        groups.forEach(function (g) {
+          var shown = g.querySelectorAll("tr[data-st]:not([hidden])").length;
+          g.hidden = shown === 0;
+          g.querySelector("[data-gcount]").textContent = shown;
+          if (shown) any = true;
+        });
+        $("no-match").hidden = any;
       });
     });
 
-    // PR configs: every one starts collapsed, whatever its status. The reader
-    // opens the one they need.
-    Array.prototype.slice.call(document.querySelectorAll("details.cfg")).forEach(function (cfg) {
-      cfg.open = false;
-    });
-
-    // Copy buttons on the Stack tab: each copies the .cfg-v in its own row.
-    // Clipboard access can be blocked in an embedded page, so fall back to
-    // selecting the text for a manual copy.
+    // Copy buttons: each copies the .cfg-v in its own row. Clipboard access can be
+    // blocked in an embedded page, so fall back to selecting the text for a manual copy.
     Array.prototype.slice.call(document.querySelectorAll(".copy")).forEach(function (b) {
       b.addEventListener("click", function () {
         var v = b.parentNode.querySelector(".cfg-v");
         if (!v) return;
-        var text = v.textContent;
         function mark(label) {
           b.textContent = label;
           b.classList.add("done");
@@ -907,14 +1279,22 @@ Start at file.py, then other_file.ts.
         }
         try {
           if (navigator.clipboard && navigator.clipboard.writeText) {
-            navigator.clipboard.writeText(text).then(function () { mark("Copied"); }, selectIt);
+            navigator.clipboard.writeText(v.textContent).then(function () { mark("Copied"); }, selectIt);
             return;
           }
         } catch (e) {}
         selectIt();
       });
     });
-  })();
+  }
+
+  // Draw each part on its own, so one broken part leaves the rest of the board readable.
+  var issues = LB.problems(B, bodyList);
+  [drawHeader, drawCounts, drawProto, drawIssues, drawJobs, drawQueue, drawTasks, drawPrs, drawTests, wire].forEach(function (f) {
+    try { f(); } catch (e) { issues.push("Could not draw " + f.name.replace(/^draw/, "") + ": " + e.message); }
+  });
+  showProblems(issues);
+})();
 </script>
 </body>
 </html>

@@ -137,12 +137,10 @@ integration-assistant, which reads `force_push`.
 - The user says "start a job", "onto the next task", "onto the next job", "onto the next
   PR", "let's work on X", "plan this out". No board yet → investigate, ask every question
   in one round, then build the board (steps 1–3b), then present at the scope they asked
-  for (*Plan scope*). A board exists → take the next
-  task, job or PR from its Jobs tab. A board with no Jobs tab (made before jobs) → run step 3 on
-  it first, adding the Jobs panel and the Job column from `template.html`. A board with
-  jobs but no PRs tab (or the older Stack tab) gets step 3b at the next job boundary,
-  adding the PRs panel from `template.html`. A board with tasks from issues but no
-  Issues tab gets one at the next job boundary, with the Issue columns (*Issues*).
+  for (*Plan scope*). A board exists → read its version first (*Page version*), then take
+  the next task, job or PR from its Jobs tab. A version 1 board kept by hand that has no
+  Jobs tab, no PRs tab (or the older Stack tab), or tasks from issues but no Issues tab gets
+  step 3 or 3b by hand at the next job boundary.
 - Any work with 2+ tasks that will be worked over more than one turn.
 - The user asks for a plan, or asks what is wrong with something and what it would take to fix.
 
@@ -221,13 +219,14 @@ Never publish the board with a question still open.
 **Step 3 — publish the board.** Build it from the answers: the task list as decided, and
 each task's decisions on its row (*The question round*). Tasks start at `Open`. Give the
 user the link once. Split the Queue into jobs using the rules in *Forming jobs* below.
-Fill the Jobs tab and the Job column on the Queue. Rank jobs, not just tasks. Effort and
+Add them to `BOARD` (`jobs`, and each task's `job`); the Jobs tab and the Queue's Job
+column are drawn from them. Rank jobs, not just tasks. Effort and
 risk for jobs not yet presented are provisional — mark them `~M · ~Low` until their
-proposals are written. If any task comes from an issue, fill the Issues tab and the Issue
-columns in the same publish (*Issues*).
+proposals are written. If any task comes from an issue, add `issues` and each task's
+`issue` to `BOARD` in the same publish (*Issues*).
 
-**Step 3b — PR plan.** Put every job in a PR and fill the PRs tab, following *PR plan*
-below. Each PR gets its shape (`Independent` or `Stacked`) and its config from the start.
+**Step 3b — PR plan.** Put every job in a PR and add the plan to `BOARD` (`prs`,
+`chains`), following *PR plan* below. Each PR gets its shape (`Independent` or `Stacked`) and its config from the start.
 For one PR or independent PRs, say the layout in one line in the question round; the
 user may change it. If the plan also passes *Does it qualify*, the stack proposal is one
 of the round's questions, so it is settled before the board is published.
@@ -237,8 +236,8 @@ in a PR. A job starts with the job header (below), then one proposal per task in
 chat, under the seven headings. Every decision in it was made in the question round, so
 the proposal states the answers and asks nothing. Never one proposal covering several tasks — the board
 tracks tasks, and a merged plan leaves the others with no recorded decision. In the same
-turn, set every presented task to `Plan submitted` with its effort and risk letters on
-the row, and each job whose tasks are all presented to `Plan submitted`.
+turn, set every presented task's `status` to `plan` with its `effort` and `risk`. Its job,
+Queue row, Issues row and PR chip follow by themselves.
 
 **Step 5 — stop.** The user may approve a whole PR or job in one reply ("approve PR 1",
 "approve job B") or task by task. Approval is the only thing left to ask here: Legacy,
@@ -275,7 +274,9 @@ the job review.
 ## The question round
 
 Every question the plan needs, **asked once, before the board is published**. It is the
-only time anything but approval is asked of the user.
+only time anything but approval is asked of the user, apart from the first-use
+preferences (*Your preferences*) and the version question on an old board (*Page
+version*), which first says in one sentence what the new version changes, then asks.
 
 **What goes in it**, every item the draft leaves open, numbered, grouped by task:
 
@@ -457,6 +458,10 @@ change without re-deriving it:
 Queue tables each have an Issue column.** A board where no task comes from an issue has
 neither.
 
+**On a board with a `BOARD` block, everything below is drawn** from `issues`,
+`issueWarnings` and each task's `issue`, `item`, `part` and `origin`: you keep those
+fields right, and the tab, its sections and the Issue columns follow.
+
 **The Issue column** (Jobs and Queue): the issue number, linked, for each task the row
 covers, or `none` with the origin in a few words ("none (PR 5 review)").
 
@@ -496,12 +501,14 @@ different people review. Propose a **stack** only when *Does it qualify* holds. 
 and independent PRs are your call, so state the layout in one line. A stack is the
 user's call.
 
-**What the PRs tab shows**, per PR, from the moment the plan exists:
+**What the PRs tab shows**, per PR, from the moment the plan exists. All of it is drawn
+from the PR's entry in `prs`, its chain in `chains`, its body block, and its jobs' tasks:
 
 1. **Shape pill**: `Independent` (branches from the base, targets the base) or `Stacked`
    (targets the PR below it in its chain).
-2. **Status pill**, progress (jobs Fixed / jobs in it), branch → target, sync line, its
-   jobs.
+2. **Status pill**, progress (jobs Fixed / jobs not closed without a fix; closed jobs
+   are counted apart, see *PR handoff*), branch → target, sync line, its jobs as chips with a
+   status tooltip.
 3. **Config**, every field with its own Copy button: head branch, target, title, the
    create command (`git switch -c <branch> --no-track origin/<base>` for an independent PR
    or PR 1 of a stack; `git switch -c <branch> --no-track` from the PR below for a stacked
@@ -664,7 +671,7 @@ to sync. On older git, use integration-assistant's dry-run in a detached worktre
   round: each landing then costs a sync of every PR above it.
 - **Board, same turn.** Each sync updates the PR's sync line on the PRs tab: the base
   commit it is synced with, what was merged, the decisions and the checks run. If a merge
-  changed what a PR does, update its Body config and tell the user to edit the PR.
+  changed what a PR does, update its body block and tell the user to edit the PR.
 
 ### PR handoff
 
@@ -717,9 +724,14 @@ git switch -c auth-cleanup/3-ui-states --no-track
   number, branch and responsibility, with PR 1 marked "this PR". Then PR 1's own body
   follows as usual. Later PRs keep only their own *Stack* line. If the cuts change after
   PR 1 is opened, update the overview on the board and tell the user to edit PR 1.
-- Put the body in the PR's `pre.cfg-v` Body field,
-  HTML-escaped (`&` `<` `>`) so the copied text is the exact Markdown. End it with any PR
-  attribution line the session requires.
+- Put the body in the PR's body block, `<script type="text/plain" data-pr-body="N">`,
+  just under the `BOARD` data block, as raw Markdown with nothing escaped; the board
+  draws it into the Body row with its Copy button. Never write `</script` inside it: the
+  block would end there, cutting the body short. For a literal tag, write `<\/script`;
+  the board turns it back into `</script` when it shows and copies the body, and
+  `check-board.mjs` fails a body block that ends early. End
+  it with any PR attribution line the session requires. (On a board kept by hand, with no
+  `BOARD` block, it goes in the PR's `pre.cfg-v` Body field, HTML-escaped: `&` `<` `>`.)
 - **Labels and reviewers**: only when the repo shows them, through existing labels,
   CODEOWNERS or the user's past PRs. Never invent one. **Merge method**: what the repo allows, read once per board with
   `gh repo view --json mergeCommitAllowed,squashMergeAllowed,rebaseMergeAllowed`. Merge
@@ -757,15 +769,25 @@ git switch -c auth-cleanup/3-ui-states --no-track
   PR's work is committed, create the next branch with its create command, `--no-track`
   included, and run the branch check on it. Under `never`, the user does each of these.
 
-In the same turn, set the PR to `Ready` on the PRs tab, fill its whole config there
-(the body included), and republish before you reply, so the
+In the same turn, set the PR's `status` to `ready`, fill its config fields and its body
+block, and republish before you reply, so the
 board link already has the body when the user reads the reply. When
-the user says they opened it, record the number and link. When it is merged, mark it
-`Merged`, ask which merge method was used, and, in a stack, follow *When the base moves*
-for the PR above it. Later PR bodies then refer to it by number.
+the user says they opened it, set `status: "opened"`, `gh` and `url`. When it is merged,
+set `merged`, ask which merge method was used, and, in a stack, follow *When the base
+moves* for the PR above it. Later PR bodies then refer to it by number.
 
-PR statuses: `Planned` → `In progress` (its first task approved) → `Ready` (handed over) →
-`Opened` (#n) → `Merged`. A PR's progress is jobs Fixed / jobs in it.
+PR statuses: `planned` (Planned) → `prog` (In progress) → `ready` (handed over) →
+`opened` (#n) → `merged` (#n). Leave `status` at `planned` until the handoff: the board
+draws In progress by itself once any of the PR's tasks is Approved, Partly fixed or Fixed.
+Only `ready`, `opened` and `merged` are written by hand, and `opened` and `merged` need
+`gh`. A PR's progress and its job chips are drawn from its jobs' tasks, so a plan
+submitted on one of its tasks shows on the PRs tab without touching the PR. Progress is
+jobs Fixed / jobs not closed without a fix: a job (or task) closed without a fix (Refuted,
+By design, Deferred, Assigned out) stays on the card, a closed job with a dashed chip, but
+leaves the totals, and is counted apart ("· 1 job closed without a fix", or "· 1 task"
+for a closed task inside a job still being fixed). A PR whose every
+job is closed reads "0 / 0 jobs · nothing left to fix". Hovering or tapping a job chip
+shows the job's status and each of its tasks'.
 
 ## The seven headings
 
@@ -829,43 +851,126 @@ explanation before them.
 | `Deferred` | Real, confirmed, parked. | When the user parks a task rather than approving or rejecting. It leaves the queue, keeps its plan, and is **still an open exposure**. |
 | `Assigned out` | Owned by someone else now. | Handed to another person or filed as an issue. Keeps its row and its plan. |
 
+A job shows the least-advanced status among its tasks. When every task in it is closed
+without a fix, it shows the first of these its tasks have: `Deferred`, `Assigned out`,
+`Refuted`, `By design`. So a parked risk is never hidden behind a refuted task.
+
 ## Keeping the board current
 
-**The row moves when the thing happens** — not at the end of a batch, not "once it is all
-done". Every move updates **three things together**:
+**The board moves when the thing happens** — not at the end of a batch, not "once it is all
+done". **Every item is edited in one place: the `BOARD` data block** at the top of the
+board's source. Nothing below it is edited by hand; the page draws every tab from it.
 
-1. the **pill** on the row,
-2. the **Evidence / decision** cell — what you did and what proved it, in 1–3 sentences,
-3. the **tally in the header and the filter chip counts** — these are hand-maintained and
-   will silently disagree with the rows if you skip them.
+| The thing that happened | What you change in `BOARD` |
+|---|---|
+| A task moves (plan submitted, approved, fixed, refuted…) | its `status` and its `evidence` (1–3 sentences: what you did and what proved it); `effort` and `risk` once its proposal is written |
+| The Queue order changes | the tasks' `rank` numbers. Say why in chat. |
+| A task joins, leaves or moves between jobs | its `job` |
+| A job is reviewed | the job's `review` |
+| A PR is handed over, opened, merged or synced | the PR's `status` (`ready`, `opened` or `merged`; In progress is drawn by itself), `gh`, `url`, `draft`, `sync`; its body block at handoff |
+| A base probe | the chain's `probe` and `warn` |
+| An issue's state, title or remaining part changes on the tracker | its entry in `issues`: `state`, `title`, `note` |
+| A warning starts or stops applying (an issue closed too early, a PR body closing what it doesn't cover) | add or delete its entry in `issueWarnings` |
+| A decision or fact the whole board needs (from a question round, say) | an entry in `notes` |
+| How the task list was produced is worth recording | `method` |
+| Anything worth remembering | one entry at the top of `history` |
 
-The **Queue** is maintained too: a task that reaches Fixed leaves it and the ranks close
-up. If fixing one task changes another's priority, say so and re-rank. The **Jobs** tab
-moves with it: a task leaving a job is removed from that job's row, and a finished job
-keeps its row with its review. The **Issues** tab moves too: a task's pill there matches
-its row, and a new task arrives with its origin, in its issue's section or under No issue.
+Drawn from it, so **never edited**: every pill and row on Tasks, Queue, Jobs and Issues;
+the Queue's numbering (a task that leaves the Queue closes the ranks up by itself); each
+job's status (the least-advanced status among its tasks); each PR's job chips, progress
+and "builds on"; the header tally; the filter chips; every tab count; and which of the
+Issues, Manual tests and Method tabs are shown.
 
-**History goes on Before you start, never in the header.** The header meta sits above
-every tab, so it says only where things stand now, one short line each: `Head` is the one
-commit work is on, its branch and the tree state; `PRs` is the count and shape, plus at
-most the one thing in progress. Overwrite those lines; never append to them. Every event
+**History goes in `history`, never in the header.** The header `meta` lines sit above
+every tab, so they say only where things stand now, one short line each: `Head` is the one
+commit work is on, its branch and the tree state. Add a line only for what no tab draws,
+such as `Stack: No stack — declined`; PR shapes and issue counts are drawn on their tabs.
+Overwrite those lines; never append to them. Every event
 worth remembering (a plan approved, a job fixed or committed, a PR opened, reviewed or
-rebased, a decision, a placement) gets one dated `<li>` at the **top** of the **History**
-list at the bottom of Before you start, with the commit, PR or decision it produced, and
-the summary count (`Show N entries`) goes up by one. The list stays collapsed. Per-PR
-detail (tips, review threads, closing comments) belongs on the PRs tab, per-task detail in
-the Evidence cell. When an existing board's header has grown a log, move its events into
-History (newest first) on the next republish and cut the lines back to the current state.
+rebased, a decision, a placement) gets one dated entry at the **top** of `history`, with
+the commit, PR or decision it produced. Per-PR detail (tips, review threads, closing
+comments) belongs in the PR's `sync` or `notes`, per-task detail in its `evidence`.
 
-**Republish to the same URL** (pass the artifact's `url`) so the link keeps working. If
-the board and the code disagree, everyone downstream is working from the wrong map.
+**Check, then republish.** Run `node <this skill's folder>/check-board.mjs <board.html>` (the
+script sits next to this SKILL.md) before every publish. It runs the board's own checks and fails on an unknown status, a
+task pointing at a missing job, a job or PR with nothing in it, two tasks on one rank, a
+create command without `--no-track`, and the like. The page shows the data's problems in
+a red banner; the check also checks the file itself (the stamp, a PR body block that ends
+early, the template's sample left in), so fix every line it prints before publishing.
+Only the skill's own `template.html` is checked with `--template`, which allows its
+sample. **Republish to the same URL** (pass the
+artifact's `url`) so the link keeps working. If the board and the code disagree, everyone
+downstream is working from the wrong map.
 
-**Older boards carry older scripts.** A board keeps the `<script>` it was first built
-with, so a template fix never reaches it by itself. Before every republish of an existing
-board, search its script and markup for anything that opens a PR config: `.open = true`,
-`lastDone`, `setAttribute("open"`, or an `open` attribute on a `details.cfg`. If any is
-there, delete it and put the template's PR-config block in its place (the
-`details.cfg` loop that sets `cfg.open = false`). Change nothing else in the script.
+### Page version
+
+Every board carries a version stamp on the line after its `<title>`:
+`<meta name="skill-page" content="plan-build-board@2">`. A board without one is version 1.
+`check-board.mjs` holds the current stamp as `CURRENT` and fails a missing or different one
+(with `--by-hand`, an older stamp of this skill is only a warning).
+
+| Version | Date | Cutoff | What changed |
+|---|---|---|---|
+| 1 | before 2026-12-02 | — | Hand-edited board: every row, chip, count and tally written in the HTML. |
+| 2 | 2026-12-02 | yes | One `BOARD` data block and body blocks; the script draws every tab, count, chip and tooltip. `check-board.mjs`. |
+
+**Before editing an existing board**, read its stamp (none = version 1).
+
+- **Current:** edit `BOARD` as usual.
+- **Older, with no cutoff above it:** bring it up on this republish without asking, and set
+  the stamp to the current version. Replace everything in the board except its `<title>`,
+  its data block and its PR body blocks. **A board that shows `pixonal-wordmark.svg` was
+  made by the llumen copy**: only the llumen copy replaces its style; any other copy
+  replaces only its drawing script.
+- **Older, across a cutoff:** look in `~/.claude/youssef-skills/page-versions.md` under
+  `## plan-build-board` for the board's URL `by-hand at <that cutoff>`, or
+  `- every-old-page: by-hand at <that cutoff>`. A line naming an older cutoff doesn't
+  count. Found → follow it without asking. Not found → say in one sentence what the new
+  version changes, then ask once, one question with three choices: **Update it** ·
+  **Keep editing it by hand** · **By hand for every old board of this skill**. Write a
+  by-hand answer in the same turn:
+  - this board: add `- <artifact url>: by-hand at <cutoff>   # <YYYY-MM-DD>`
+  - every old board: replace the section's `- every-old-page: …` line with
+    `- every-old-page: by-hand at <cutoff>   # <YYYY-MM-DD>`
+
+  If the file or its `## plan-build-board` section doesn't exist yet, create it (one header
+  line, then the section) and add the line. An updated board is current and needs no entry. To undo a by-hand answer ("update that
+  board after all"), delete its line and update the board; for the every-old-page line, put
+  back `- every-old-page: ask`.
+- **Updating a board** (Update it): rebuild it from `template.html` at the same URL, with
+  `sample: true` and the sample body block gone. Move every field into `BOARD`: `header`
+  (`eyebrow`, `title`, `sub`, `meta`), `updated`, `tasks`, `jobs`, `issues`,
+  `issueWarnings`, `chains`, `prs`, `tests`, `notes`, `history` and `method`, and each PR's
+  body into its body block. Unescape `&lt;` `&gt;` `&amp;` when moving a body or example
+  into a plain-text field or body block; HTML fields keep their markup.
+- **A board kept by hand** keeps its old stamp (or none) and is edited the old way, below.
+  The check script warns and exits 0 on a version 1 board (no stamp, no data block); check a
+  board with an older stamp with `--by-hand`, which turns the stamp check into a warning and
+  still checks its data. The rules that demand a clean check or forbid editing drawn markup
+  don't apply to it.
+
+**Editing a board kept by hand:**
+
+- **Change the pill, the row, the counts and the chips together**, everywhere a task
+  shows: its row's pill and Evidence cell on Tasks, its Queue row (a Fixed task leaves
+  and the ranks close up), its job's row on Jobs, its row on Issues, and its job's chip,
+  progress bar and "n / m jobs fixed" on its PR's card.
+- **The tally and the filter chips by hand:** the header tally, the filter chip counts
+  and the tab counts, in the same edit.
+- **History** is an `<li>` at the top of its History list, and `Show N entries` goes up
+  by one.
+- **A missing tab** is added by hand in the board's own markup, styled like its Tasks
+  table.
+- **A PR body** goes in the PR's `pre.cfg-v` Body field, HTML-escaped: `&` `<` `>`.
+- **Its script is not swapped.** Before every republish, search its script and markup for
+  anything that opens a PR config (`.open = true`, `lastDone`, `setAttribute("open"`, or
+  an `open` attribute on a `details.cfg`) and delete it, so every PR config starts
+  closed. Change nothing else in its script.
+
+**Releasing a new version** (when changing this skill): bump the stamp in the template and
+`CURRENT` in `check-board.mjs`, and add a row. Mark it a cutoff only when old boards
+cannot take the new template around their own data block and body blocks (the data's
+shape changed, or the board must be rebuilt).
 
 ## Two standing checkpoints
 
@@ -941,27 +1046,35 @@ cleared it as an exception for every job so far.
 
 ## Building the board
 
-Copy `template.html` (next to this SKILL.md) and fill it in. It is a single self-contained file: tabs, status
-pills, filter chips and tally, light and dark, works at phone width.
+Copy `template.html` (next to this SKILL.md) and fill in its **`BOARD` data block** and its
+PR body blocks; nothing else in the file is edited except the page `<title>`, which gets
+the board's own two-to-four-word name. The block's comments name every field
+and which ones take inline HTML. The template's sample is valid data, so it carries
+`sample: true` in `BOARD` and `data-sample` on PR 1's sample body block: delete the line
+once the sample is replaced, and delete that block (or replace its text and drop
+`data-sample`); the check fails while either is there. The script at the bottom draws every tab, the tally and
+the counts from it, and shows a red banner listing anything wrong with the data. It is a
+single self-contained file, light and dark, and works at phone width. Keep its `<style>`
+block as it is; never change or add status colours on a single board.
 
-**Scale the tabs to the board.** The template ships seven; delete what the board does not need,
-and add Method by copying the Queue panel and changing its id.
+**The tabs scale themselves.** Issues shows while `issues` has entries (and the Issue
+columns with it), Manual tests while `tests` has entries, and Method while `method` is set.
+The others are always there.
 
 | Tab | In template | Keep / add it when |
 |---|---|---|
 | Before you start | yes | Always. It is the protocol the user and the next agent read, and it ends with the collapsed **History** (*Keeping the board current*). |
-| Issues | yes | Whenever any task comes from an issue: issue → tasks → jobs → PRs, the No issue group, and the warnings (*Issues*). Delete it, and the Issue columns on Jobs and Queue, only when no task comes from one. |
+| Issues | while `issues` has entries | Whenever any task comes from an issue: issue → tasks → jobs → PRs, the No issue group, and the warnings (*Issues*). With `issues` empty, the tab and the Issue columns on Jobs and Queue are hidden. |
 | Jobs | yes | Always. Every job in rank order: its tasks, why they are together, files touched, effort · risk, and the review once it is done. |
 | Queue | yes | Always. Open tasks in rank order — severity weighted by reach, certainty and cost — with the job each belongs to. |
 | Tasks | yes | Always. Every task, grouped by area, with the status filter chips. |
 | PRs | yes | Always, once jobs exist, whatever the shape. The overview table (shape, branch → target, builds on, jobs), one line per PR on why it is independent or what it builds on, then each chain under its base line, and per PR: shape pill, status, progress, branch → target, sync line, its jobs, and the config to copy. Never delete it because nothing is stacked. |
-| Manual tests | yes | Only when something needs a browser, a real provider, or a judgement call. |
-| Method | add | Only when how the task list was produced is itself worth recording. |
+| Manual tests | while `tests` has entries | Only when something needs a browser, a real provider, or a judgement call. |
+| Method | while `method` is set | Only when how the task list was produced is itself worth recording. |
 
-A job's pill is the least-advanced status among its tasks still in it, and moves when
-theirs do.
-
-A tab's count in the nav (`<span class="c">`) is hand-maintained like the tally.
+A job's status is the least-advanced status among its tasks (Refuted, By design, Deferred
+and Assigned out count only when every task in it is closed that way, in the order the
+*Status lifecycle* gives). It is drawn, never written. Tab counts are drawn too.
 
 Before the first publish, make one `Artifact` call with `action: "quickstart"` and
 `intent: "other"`, as the Artifact tool requires for a new page. The template already
@@ -1000,6 +1113,11 @@ the link once, in one line.
 - Finishing a job without the job review.
 - Heading 7 says "removing the old path" without the user having answered.
 - A status changed in the code but not on the board this turn.
+- Editing a board's drawn markup (a pill, a row, a count, a chip) instead of its `BOARD`
+  data block; or writing the same fact into two fields when one is drawn from the other.
+  (Not for a board kept by hand: see *Page version*.)
+- Publishing a board without running `check-board.mjs` on it, or with a problem it reported.
+  (Not for a board kept by hand: see *Page version*.)
 - Marking `Fixed` before running the verification.
 - Editing a directory outside the lane because the fix was small.
 - Treating any directory as free without the lanes file saying so, or asking a lane
@@ -1024,9 +1142,9 @@ the link once, in one line.
 - `Closes #n` in a PR body while part of #n is open, undecided, or in another PR.
 - An issue's state or title written from memory instead of read from the tracker.
 - An `open` attribute on a PR config `<details>`, or a config expanded for any PR, by
-  markup or by script. Every PR config stays collapsed, whatever its status. An older
-  board's script that opens one (the "last done PR" rule) is replaced at the next
-  republish (*Keeping the board current*).
+  markup or by script. Every PR config stays collapsed, whatever its status. On a board
+  kept by hand, only the code that opens one (the "last done PR" rule) is removed before
+  every republish; its script is not swapped (*Page version*).
 - Draft set to `no` while a PR it builds on still needs changes and the stack is not
   complete, or left at `yes` after it became merge-ready without telling the user.
 - Rebasing a stack branch when the user did not ask for a rebase, or rebasing the whole

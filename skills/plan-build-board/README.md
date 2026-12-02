@@ -23,7 +23,8 @@ Say things like:
    Claude first explains everything you need for it, then asks the questions together,
    both in plain words with real examples (the sha3bolly style).
 2. **A link to the board.** Tabs for Jobs, PRs, the work queue, every task, and Issues
-   when the work comes from tracked issues.
+   when the work comes from tracked issues. Each status has its own colour, except
+   Refuted and By design, which share a quiet slate (see *The board* below).
 3. **Proposals.** Each task gets the same seven parts: the issue, why it matters, the
    fix, what you gain, effort, risk, and legacy. Legacy (what happens to the old code)
    is always your call.
@@ -31,6 +32,29 @@ Say things like:
    you get a review you can read in one sitting: what changed where, the order to read
    it in, the test results, and a `git diff` per task. The next job starts only when you
    say so.
+
+## The board
+
+- **One place to edit.** Every task, job, issue, PR, manual test and history line lives in
+  one data block at the top of the board's source. The page draws every tab from it, so a
+  task's status is changed once and shows the same everywhere: its row, the queue, its job,
+  its issue, its PR's job chip, the header tally and every count. Claude never edits the
+  drawn tabs by hand.
+- **Checked before publishing.** `check-board.mjs` (next to the skill) runs the board's own
+  checks, such as a task pointing at a job that doesn't exist, two tasks on one queue rank,
+  a branch command without `--no-track`, or a ready PR with no description. It also checks
+  the file itself: the board's version, a PR description cut short, and sample data left in.
+  The page shows the data's problems in a red banner if anything slips through.
+- **PR progress counts only work still to do.** A job that was refuted, is by design,
+  deferred or handed to someone else stays on its PR's card (dashed) but leaves the
+  totals: "1 / 1 jobs fixed · 1 / 1 tasks · 1 job closed without a fix", or "0 / 0 jobs ·
+  nothing left to fix". Hover or tap a job chip to see its status and each task's, as
+  coloured badges. A PR shows In progress by itself once any of its tasks is approved.
+- **Older boards.** Each board carries a version. When Claude meets a board made by an older
+  version of the skill (one before the data block, for example), it asks you once whether
+  to rebuild it or keep updating it by hand, and remembers your answer in
+  `~/.claude/youssef-skills/page-versions.md`, so later sessions don't ask again until a
+  newer version needs a rebuild. Small template updates reach old boards without a question.
 
 ## Lanes: folders Claude may edit
 
@@ -78,8 +102,8 @@ you use the skill. The defaults:
 ## Issues
 
 When tasks come from tracked issues, the board maps each issue to its tasks, jobs and
-PRs. A PR says `Closes #n` only when it fully fixes that issue. The board warns you if a
-PR would close an issue too early.
+PRs. A PR says `Closes #n` only when it fully fixes that issue. If a PR would close an
+issue too early, Claude adds a warning to the Issues tab.
 
 ## Requirements
 

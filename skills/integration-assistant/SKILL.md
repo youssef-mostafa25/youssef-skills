@@ -289,7 +289,7 @@ Options:
 Recommendation: option <n>, because <reason>
 ```
 
-Bugs found along the way that this merge didn't cause become **follow-ups** (`F1`, `F2`, …) with the actions "Fix in the merge", "Write up" or "Skip".
+Bugs found along the way that this merge didn't cause become **follow-ups** (`F1`, `F2`, …) with the actions "Fix in the merge", "Write up" or "Skip". Each has an `id`, an `origin` (`Pre-existing`, `New on <source>` or `New on <target>`, with the real branch name), a `title`, a `what` (html) and a `rec` (`fix`, `yes` or `skip`).
 
 Rules for options:
 
@@ -304,11 +304,21 @@ Rules for options:
 
 **Always do this, on every run.** Even a small merge with only info findings gets a page.
 
-**Start from the template.** `merge-review-template.html` (next to this SKILL.md) is the page skeleton: the full `<style>` block, the tab / filter / picker / copy-bar `<script>`, the `#review-meta` revision record, every tab with one placeholder of each kind of row and card, and two inert `<template>` blocks for adding a verification round. Copy it to the scratchpad as `<target>-<source>-merge-review.html`, then **keep its `<style>` and `<script>` blocks verbatim** and fill in only the content: replace every `{{PLACEHOLDER}}`, duplicate each `repeat` block once per item, delete the optional blocks you don't use, delete the `<template>` blocks and the template's HTML comments. That keeps the look, the tabs, the severity filters, the pickers and the copy bar identical across runs. Never re-derive the CSS or JS from scratch. Before publishing, check that no `{{` remains in the file. Don't add a Mermaid `<script>`: the Artifact host renders every `pre.mermaid` itself.
+**Start from the template, and edit only its data.** `merge-review-template.html` (next to this SKILL.md) holds the full `<style>` block, one **`REVIEW` data block** (`<script id="review-data">`) and the drawing script (`<script id="review-render">`). Copy it to the scratchpad as `<target>-<source>-merge-review.html` and replace the sample `REVIEW` with this merge's: branches, hashes, the git counts, each branch's areas, the combined view, conflicts, risky clean merges, issues, verification rounds and decisions. The comments in the block name every field, which ones take inline HTML and which values each takes. Delete the block's `sample: true` line once the sample is replaced: the check fails while it is there. Then set the `<title>`. **Nothing else in the file is edited.** The script draws everything else from `REVIEW`, so each fact is written once:
+
+- the header stats (critical issues, warnings, decisions, files with conflict markers) and every tab's count are counted, never typed;
+- the Issues tab's "Decided in" comes from each issue's `decision`, and each decision card lists the issues it covers by itself (plus any in its `covers`); a withdrawn issue reads "Withdrawn in Verification N" and a replaced one "Replaced by Issue M";
+- the glance table, the ✓ on the recommended option, "Recommendation: option N", the picker's options and its `data-rec` all come from the card's `options` and `rec`;
+- the Combined flowchart is built from the branch names, the counts, `combined.sourceDid`, `combined.targetDid` and `combined.clean` (the number of clean merges); its "still need checking" count is `risky.length`. The "What happens after you decide" flowchart comes from `decisions.after` (`tests`, `handoff`). All five are required;
+- the Decisions tab's "Based on …" names the last verification round.
+
+**Check, then publish.** Run `node <this skill's folder>/check-review.mjs <page.html>` (the script sits next to this SKILL.md) before every publish. It runs the page's own checks and fails on the template's sample left in (`sample: true`), an issue decided in a card that does not exist, a critical issue no decision covers, a critical or warning issue with neither `flow` nor `single`, a `rec` that is not a whole number naming one of its options, two decisions or follow-ups with one id, an unknown severity, verdict, chip value or follow-up `origin`, a conflict, claim, `covers` or `replaces` pointing at a missing issue, a claim marked `wrong` that names no `issue`, an empty flowchart label, a hand-written link naming the wrong tab, or a missing or wrong version stamp. It warns, without failing, on an Escalated finding with no `replaces`. The page shows the data's problems in a red banner; the check also checks the file itself (the stamp, a data block cut short by `</script`). When the block has a syntax error or a `</script` inside a field, the page shows a red "data block did not run" banner instead. Fix what it names, then publish. `--template` is only for checking the template itself: it lets the sample through.
+
+Never restyle the page or rewrite its script. Don't add a Mermaid `<script>`: the Artifact host renders every `pre.mermaid` itself, and the drawing script writes them before the host looks.
 
 Before writing the file, make one `Artifact` call with `action: "quickstart"` and `intent: "other"`, as the Artifact tool requires for a new page. Its page-design guidance is already met by the template, so you don't need to load `artifact-design` separately.
 
-**Tabs — in this order.** The tab bar sticks to the top of the page; the header with the branch chips and the summary stats sits above it. The page opens on Decisions, which carries a "Decide here" badge. Link between tabs with `<a href="#issue-3" data-goto="issues">Issue 3</a>` (or `#decision-D1` with `data-goto="decisions"`): the script opens the tab and scrolls to the element.
+**Tabs — in this order.** The tab bar sticks to the top of the page; the header with the branch chips and the summary stats sits above it. The page opens on Decisions, which carries a "Decide here" badge. The table below says what each tab shows; every part of it is drawn from the `REVIEW` field named in the template's comments. Inside an HTML field, link between tabs with `<a href="#issue-3" data-goto="issues">Issue 3</a>` (or `#decision-D1` with `data-goto="decisions"`): the script opens the tab and scrolls to the element. An issue found in a verification round sits on that round's tab, so its link takes `data-goto="verify-N"`: `<a href="#issue-7" data-goto="verify-2">Issue 7</a>`. The check names a link to the wrong tab. The links the script draws itself (Covered by, Decided in, Covers) already point at the right tab.
 
 | Tab | When | Content |
 |---|---|---|
@@ -319,9 +329,9 @@ Before writing the file, make one `Artifact` call with `action: "quickstart"` an
 | **Verification N** | Optional, one per verification round | Stats, a "How this round was checked" box saying what was really run, and an optional "What changed most" box. **New findings** (issue numbers continue from earlier tabs; chip New or Escalated; "Decided in" column). **Every earlier claim, checked**: Claim, Verdict chip (Holds / Corrected / Partly / Wrong / Not checked), What we found. **Refuted** suspicions with their evidence. Optional **Found on the way, not caused by this merge**. **What we could not check**. No pickers. |
 | **Decisions** | Always, last | A "Based on …" box (the script fills in the latest round's name) saying this list supersedes the earlier tabs, plus an optional red box for anything to settle before the merge. Optional glossary. **Recommendations at a glance** (`#`, Decision, Recommended, Effort, Risk) and the "Reset to recommendations" button. The **decision cards** with severity filters: the point, What's going on, Why it's a problem, Example, Flow, an options table (Option, What you do, What you get, Risk, Effort; the recommended row has `class="rec"` and a ✓), and the recommendation box with the picker; each card has `id="decision-D<n>"`. **Small fixes and notes, no decision needed**. Optional **Follow-ups** with pickers. **What happens after you decide**: the Phase 2 flowchart and the git box naming the project's test commands and saying, from the `commit` and `push` preferences, what happens after the checks. |
 
-**Adding a verification round.** When the user asks for another check, or a follow-up analysis changes the findings, never edit the Source, Target, Combined, Issues or earlier Verification tabs: they stay as the record of what each pass said. Copy the two `<template>` blocks from the skill's template file: the button goes just before the Decisions button, the panel just before the Decisions panel. Replace `verify-N` and `Verification N` with the round number and fill it in. Then **rebuild the Decisions tab** so it reflects every round so far, keeping the D- and F-numbers of decisions that still stand. Picks are saved per round, so the user starts the new round with every picker back on its (new) recommendation.
+**Adding a verification round.** When the user asks for another check, or a follow-up analysis changes the findings, never edit the data behind the Source, Target, Combined, Issues or earlier Verification tabs (`sourceAreas`, `targetAreas`, `combined`, `conflicts`, `risky`, `issues`, earlier `rounds`): they stay as the record of what each pass said. Append one entry to `rounds`; its tab, its counts and its place before Decisions are drawn. New findings continue the issue numbering, and a claim that marks an earlier issue `wrong` (with its number in `issue`) withdraws it: it leaves the header counts, needs no card, and its "Decided in" reads "Withdrawn in Verification N". A finding that escalates an earlier issue (tag `up`) names it in `replaces: <n>`, so the header counts only the finding and the old issue reads "Replaced by Issue M". When a rebuilt card takes over an earlier issue whose `decision` names a card that is gone, list the issue in that card's `covers: [n]`; never edit the issue. Then **rebuild `decisions`** so it reflects every round so far, keeping the D- and F-numbers of decisions that still stand, and set each card's `status` (confirmed, corrected, new). Picks are saved per round, so the user starts the new round with every picker back on its (new) recommendation.
 
-**Revision and the reply header.** `<script type="application/json" id="review-meta">` holds `source`, `target`, `rev` and `updated`. On the first publish `rev` is 1. **On every republish, increment `rev` and set `updated`** (UTC, `YYYY-MM-DD HH:MM UTC`), and remember the `rev` you published. The copied reply starts with a header built from it:
+**Revision and the reply header.** `REVIEW` holds `source`, `target`, `rev` and `updated`. On the first publish `rev` is 1. **On every republish, increment `rev` and set `updated`** (UTC, `YYYY-MM-DD HH:MM UTC`), and remember the `rev` you published. The copied reply starts with a header built from it:
 
 ```
 [merge-review feature/payments → main · rev 3 · updated 2026-10-04 21:10 UTC · based on "Verification 2"] D1:1 D2:2 F1:yes
@@ -329,20 +339,21 @@ Before writing the file, make one `Artifact` call with `action: "quickstart"` an
 
 When a reply with this header arrives, check it before acting on the picks (see Step 5d).
 
-**The option picker and copy feature (don't change their contract):**
+**The option picker and copy feature (drawn by the script; don't change their contract):**
 
-- Each decision card has `<select class="pick" data-issue="D<n>" data-rec="<recommended value>">`, with options `—` (empty value), one per numbered option, and `Other` (`value="other"`). Follow-ups use `data-issue="F<n>"` with the values `fix`, `yes` (write up) and `skip`. Pickers exist only on the Decisions tab.
-- The script builds the reply as the revision header followed by `ID:value` pairs joined by spaces (for example `D1:1 D2:2 D3:other (…describe) F1:yes`), shows "(k still open)" while picks are missing, and saves the picks in `localStorage` inside try/catch. **Every picker starts on its `data-rec`**, so the reply bar holds a complete reply on first load: the user copies it as is or changes only what they disagree with. A saved pick wins over the recommendation. Saved picks are keyed by the round the decisions are based on and by `data-issue`, so they survive a republish that adds or reorders cards (a new card starts on its recommendation), and a new round starts again from the recommendations. Set `data-rec` on every picker, follow-ups included. The open tab is remembered per `rev`; a new `rev` opens on Decisions. "Reset to recommendations" sets every pick back to its `data-rec`. The copy button uses `navigator.clipboard.writeText` inside the click handler and falls back to selecting the text.
-- The localStorage key is unique per merge: the script builds it from `source` and `target` in `#review-meta`, so one merge's saved picks never show up on another merge's page.
+- Each decision card gets `<select class="pick" data-issue="D<n>" data-rec="<rec>">`, with options `—` (empty value), one per numbered option, and `Other` (`value="other"`). Follow-ups get `data-issue="F<n>"` with the values `fix`, `yes` (write up) and `skip`, starting on their `rec`. Pickers exist only on the Decisions tab.
+- The script builds the reply as the revision header followed by `ID:value` pairs joined by spaces (for example `D1:1 D2:2 D3:other (…describe) F1:yes`), shows "(k still open)" while picks are missing, and saves the picks in `localStorage` inside try/catch. **Every picker starts on its `data-rec`**, so the reply bar holds a complete reply on first load: the user copies it as is or changes only what they disagree with. A saved pick wins over the recommendation. Saved picks are keyed by the round the decisions are based on and by `data-issue`, so they survive a republish that adds or reorders cards (a new card starts on its recommendation), and a new round starts again from the recommendations. Every card and follow-up needs a `rec`. The open tab is remembered per `rev`; a new `rev` opens on Decisions. "Reset to recommendations" sets every pick back to its `data-rec`. The copy button uses `navigator.clipboard.writeText` inside the click handler and falls back to selecting the text.
+- The localStorage key is unique per merge: the script builds it from `source` and `target` in `REVIEW`, so one merge's saved picks never show up on another merge's page.
 - After the header, the reply is the same `ID:value` string the terminal asks for, so the user can paste it straight back or type the picks by hand.
 
-**Content rules:** follow sha3bolly (see the top of this skill). Use real branch names, never placeholders. The branch chips use the real names. Escape `<` and `&` inside `pre.code`. Mermaid labels are quoted, on one line, and never use `<br/>`, because the page's HTML would parse it. Keep the table `min-width` values, which sit inside `.table-wrap` so the tables scroll sideways on a phone.
+**Content rules:** follow sha3bolly (see the top of this skill). Use real branch names, never placeholders. Write each `example` as the real code, unescaped: it is plain text and the script escapes it. The fields marked (html) in the data comment are drawn as written: both summaries; an area's `what`, `plain` and `reason`; `basePara` and `point`; a conflict's `what` and a risky merge's `why`; an issue's or finding's `what` and `single`; a round's `how` and `changed`, a claim's `found`, a refuted `basis` and an on-the-way `what`; `basisNote`, a before box's `html` and a glossary `def`; a card's `point`, `going`, `problem`, `why` and `single`; an option's `do`, `get` and `risk`; a small fix's and a follow-up's `what`; and `gitLine`. In an (html) field write `&lt;` and `&amp;` for a literal `<` and `&`. In a `flow`, labels are quoted, on one line, and never use `<br/>`. Never write `</script` in any field.
 
 **Publish:**
 
 - Use the `Artifact` tool with `icon: "merge"` and a one-sentence `description` naming both branches and the decision count.
 - Keep `<title>` as `<Target short name> <Source short name> Merge` (for example "Main Payments Merge" for `feature/payments` into `main`).
-- When decisions change, or a verification round adds a tab, edit the same file, bump `rev`, and republish it to the same URL. Omit `icon` on a republish.
+- When decisions change, or a verification round adds a tab, edit `REVIEW` in the same file, bump `rev`, run `check-review.mjs`, and republish it to the same URL. Omit `icon` on a republish.
+- Before editing a page made in an earlier session, read its version (*Page version* below).
 
 #### Step 5c: Terminal summary
 
@@ -362,14 +373,14 @@ Gather a pick for every decision and follow-up. The user may want to:
 - Discuss specific decisions further (be ready to elaborate, show more code, dig deeper)
 - Ask for another verification round — add a Verification tab and rebuild the Decisions tab (Step 5b)
 - Change earlier answers — track decisions in a running list and allow revision at any point
+- Abort entirely — return to the original branch cleanly
 
 **When a reply starts with a `[merge-review … rev N …]` header**, check it before using the picks:
 
-1. Re-read the live page with the `Artifact` tool (`action: "read"`) and take `rev` from its `#review-meta`.
+1. Re-read the live page with the `Artifact` tool (`action: "read"`) and take `rev` from its `REVIEW` block (on a version 1 page, from `#review-meta`).
 2. If the live `rev` is higher than the one you last published, the page was updated in another session. Read the new version, find what changed (new rounds, new or renumbered decisions), merge it into your understanding, and tell the user before acting.
 3. If the header's `rev` or "based on" round doesn't match the live page's `rev` and latest round, the user picked on an older version. Say which decisions changed since then and ask them to re-pick on the live tab, or to confirm their picks still apply.
 4. Only when the header's `rev`, the live `rev` and the one you published all match, record the picks as given.
-- Abort entirely — return to the original branch cleanly
 
 When all decisions are collected, **show a summary table of decisions** and ask for explicit confirmation to proceed to Phase 2.
 
@@ -667,6 +678,65 @@ above it are untouched; when the loop resumes, it starts at that step.
 
 ---
 
+## Page version
+
+Every merge review page carries a version stamp on the line after its `<title>`:
+`<meta name="skill-page" content="integration-assistant@2">`. A page without one is version 1.
+
+| Version | Date | Cutoff | What changed |
+|---|---|---|---|
+| 1 | before 2026-12-02 | — | Hand-filled page: `{{PLACEHOLDER}}`s, repeated rows and cards, `#review-meta`, counts typed in. |
+| 2 | 2026-12-02 | yes | One `REVIEW` data block; the script draws every tab, count, glance row, card and picker from it. `check-review.mjs`. |
+
+**Before editing an existing page**, read its stamp (none = version 1).
+
+- **Current:** edit as usual.
+- **Older, with no cutoff above it:** bring it up on this republish without asking, and set the stamp to the current
+  version. Replace everything in the page except its `<title>` and its `REVIEW` data block. **A page that shows
+  `pixonal-wordmark.svg` was made by the llumen copy**: only the llumen copy replaces its style; any other copy replaces
+  only its drawing script.
+- **Older, across a cutoff:** look in `~/.claude/youssef-skills/page-versions.md` under `## integration-assistant` for
+  the page's URL `by-hand at <that cutoff>`, or `- every-old-page: by-hand at <that cutoff>`. A line naming an older
+  cutoff doesn't count. Found → follow it without asking. Not found → say in one sentence what the new version changes,
+  then ask once, one question with three choices: **Update it** · **Keep editing it by hand** · **By hand for every old
+  page of this skill**. Write a by-hand answer in the same turn:
+  - this page: add `- <artifact url>: by-hand at <cutoff>   # <YYYY-MM-DD>`
+  - every old page: replace the section's `- every-old-page: …` line with `- every-old-page: by-hand at <cutoff>   # <YYYY-MM-DD>`
+
+  If the file or its `## integration-assistant` section doesn't exist yet, create it (one header line, then the section)
+  and add the line. An updated page is current and needs no entry. To undo a by-hand answer ("update that page after all"), delete its
+  line and update the page; for the every-old-page line, put back `- every-old-page: ask`.
+- **A page kept by hand** keeps its old stamp (or none) and is edited the old way, below. The check script warns and exits
+  0 on a version 1 page (no stamp, no data block); check a page with an older stamp with `--by-hand`, which turns the
+  stamp check into a warning and still checks its data. The rules that demand a clean check or forbid editing drawn markup
+  don't apply to it.
+
+**Updating a page to version 2** (the **Update it** answer): rebuild it from the template at the same URL and move every
+field into `REVIEW`: `source`, `target`, `rev` (from `#review-meta`, plus one) and `updated`; `date`; `sourceHash`,
+`targetHash` and `mergeBase`; `sourceCommits`, `sourceFiles`, `targetCommits`, `targetFiles` and `filesBoth`;
+`sourceSummary` and `targetSummary`; `sourceAreas` and `targetAreas`; `combined` (`basePara`, `sourceDid`, `targetDid`,
+`clean` as the number of clean merges only, `point`); `conflicts`; `risky`; `issues`; every round in `rounds` (`checks`,
+`how`, `changed`, `findings`, `claims`, `refuted`, `onTheWay`, `unchecked`); and `decisions` (`basisNote`, `before`,
+`glossary`, `cards`, `small`, `followups`, `after`). Unescape `&lt;` `&gt;` `&amp;` when moving an example or other text
+into a plain-text field (an `example`, a `title`); HTML fields keep their markup. Then run `check-review.mjs`.
+
+**Editing a page kept by hand:**
+
+- Each row, card and picker is written out in the HTML. Change every count in the header and on the tabs by hand,
+  wherever it shows, and put a new decision in the glance table, its card, its ✓ row and its `<select>` (`data-rec`)
+  together.
+- `rev` and `updated` live in `#review-meta`.
+- Escape `<` and `&` inside `pre.code`.
+- Leave no `{{` in the file.
+- A new verification round can't be added by hand: the `<template>` blocks it was copied from are gone. Update the page
+  to version 2 first, and say so in one line.
+
+**Releasing a new version** (when changing this skill): bump the stamp in the template and `CURRENT` in
+`check-review.mjs`, and add a row. Mark it a cutoff only when old pages cannot take the rest of the new template around
+their `REVIEW` block as it is (the data's shape changed, or the page must be rebuilt).
+
+---
+
 ## Aborting safely
 
 At any point during Phase 2, if the user wants to abort:
@@ -706,4 +776,5 @@ If the user aborts during Phase 1 (before the merge has started), nothing needs 
 - Do not skip the merge review artifact or the sha3bolly style, and do not deliver the findings as a long wall of terminal text instead. Every run ends Phase 1 with a published page built from `merge-review-template.html`, with every choice on its Decisions tab. The only exception is a stack-mode propagation run with no decisions and no Critical or Warning findings (see *Stack mode*).
 - Do not shorten a stack-mode propagation run's checks because the incoming change is known. The cross-diff analyst, the clean-but-dangerous scan and the PR's tests always run.
 - In Review loop mode, do not push beyond the preferences, and do not label a PR before GitHub shows its rebased tip, or ever without the saved preference (or the user's yes) allowing it. Do not start PR k+1 before PR k's threads are resolved and its closing comment is posted. Do not rebase PR k+1 onto PR k's tip from before its review fixes.
-- Do not restyle the template or rewrite its scripts. Only the content changes from merge to merge.
+- Do not restyle the template or rewrite its scripts. Only the `REVIEW` data and the `<title>` change from merge to merge. (Not for a page kept by hand: see *Page version*.)
+- Do not edit the drawn markup (a count, a glance row, a picker, a "Decided in" cell) instead of `REVIEW`; and do not publish without running `check-review.mjs`. (Not for a page kept by hand: see *Page version*.)

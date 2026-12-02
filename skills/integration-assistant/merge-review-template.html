@@ -1,4 +1,5 @@
-<title>{{TARGET_SHORT_NAME}} {{SOURCE_SHORT_NAME}} Merge</title>
+<title>Main Payments Merge</title>
+<meta name="skill-page" content="integration-assistant@2">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
@@ -225,366 +226,160 @@ a[data-goto] { color: inherit; text-decoration: underline; text-decoration-color
   .detail-grid { grid-template-columns: minmax(0, 1fr); }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+/* Shown only when the REVIEW data has a problem; names each one. */
+.review-error { background: var(--crit-soft); border: 1px solid var(--crit); border-radius: 10px; padding: 12px 16px; font-size: 14px; display: grid; gap: 6px; }
+.review-error ul { margin: 0; padding-left: 18px; display: grid; gap: 2px; }
 </style>
 
 <!--
-  MERGE REVIEW TEMPLATE: a tabbed page, one view per tab, in this order:
-    Source · Target · Combined · Issues · Verification 1, 2, … (optional) · Decisions
-  Decisions is always the last tab and the ONLY tab with pickers. It is rebuilt after
-  every verification round and always reflects the latest (most verified) round; the
-  script reads that round from the last Verification tab and shows it as "Based on …".
-  Earlier tabs are never rewritten: they are the record of each pass.
-
-  To add a verification round: copy the two <template> blocks at the end of the page
-  into place (button before the Decisions button, panel before the Decisions panel),
-  replace verify-N / Verification N with the round number, then rebuild Decisions.
-
-  On EVERY publish: bump "rev" and set "updated" in #review-meta. The copied reply
-  starts with that revision so Claude can tell when the page changed in another session.
-
-  Fill every {{PLACEHOLDER}}, copy each "repeat" block once per item, delete optional
-  blocks you don't use, delete the <template> blocks and these comments, then check
-  that no {{ remains. Keep the <style> and <script> blocks, ids, data-tab values,
-  class names and the pick contract (<select class="pick" data-issue="D1" data-rec="1">).
-  Cross-tab links: <a href="#issue-3" data-goto="issues">Issue 3</a> opens the tab and
-  scrolls to the element with that id.
+  MERGE REVIEW TEMPLATE. Everything on the page is drawn from the REVIEW data block below:
+  the header stats, every tab and its count, the issue tables, the verification rounds, the
+  decision cards, the glance table, the pickers and the follow-ups. Edit REVIEW, never the
+  drawn markup. Tabs, in order: Source · Target · Combined · Issues · Verification 1, 2, … · Decisions.
+  Outside the data block, the only other edit is the page <title> at the top.
+  Check before every publish: node <the skill's folder>/check-review.mjs <file>
 -->
 
-<script type="application/json" id="review-meta">{"source": "{{SOURCE_BRANCH}}", "target": "{{TARGET_BRANCH}}", "rev": 1, "updated": "{{YYYY-MM-DD HH:MM UTC}}"}</script>
+<script id="review-data">
+/* REVIEW: the one place this page is edited. Field notes:
+   - "(html)" fields take inline HTML (<code>, <b>, <a href="#issue-3" data-goto="issues">) and
+     are drawn as written, so in an (html) field write &lt; for a literal < and &amp; for a
+     literal &. Every other field is plain text and is escaped when drawn. Examples are plain
+     text too: write the real code as it is, with no &lt; escaping.
+   - A link names the tab its target sits on: data-goto="issues" for a first-pass issue,
+     "verify-N" for a finding of round N, "decisions" for #decision-D1. The check names a wrong one.
+   - A "flow" is the body of a Mermaid flowchart (quoted one-line labels, no <br/>). Give
+     "single" (html, why there is no flow) instead when the failure is a single step. Every
+     critical or warning issue needs one of the two.
+   - Never write "</script" in any field: it ends this block early, so the page shows only the
+     "data block did not run" banner with the rest of the block spilled as text.
+   - On EVERY publish: bump rev and set updated. The copied reply names both.
+   - A verification round never edits the earlier tabs' data: issues and earlier rounds are the
+     record of each pass. Add a round to "rounds", then rebuild "decisions" from every round. */
+window.REVIEW = {
+  // Delete this line once the sample below is replaced; check-review.mjs fails while it is here.
+  sample: true,
+  source: "feature/payments",      // the branch being merged in
+  target: "main",                  // the branch it goes into
+  rev: 1,                          // bump on every publish
+  updated: "2026-12-02 10:00 UTC",
+  date: "2 Dec 2026",              // shown in the header
+  sourceHash: "a1b2c3d", targetHash: "e4f5a6b", mergeBase: "9c8d7e6",
+  // Facts from git that the page cannot count for itself.
+  sourceCommits: 14, sourceFiles: 22, targetCommits: 31, targetFiles: 48, filesBoth: 6,
+  sourceSummary: "Adds card payments behind a new <code>PaymentGateway</code> interface.",   // (html) one sentence
+  targetSummary: "Renames the order service's money fields and upgrades the HTTP client.",  // (html) one sentence
+
+  // One row per change area. what, plain (html); collides: high | med | low | none; reason (html) says why.
+  sourceAreas: [
+    { id: "S1", area: "Checkout", sub: "PR 412", what: "New <code>PaymentGateway.charge(order)</code> call in <code>checkout.go</code>.",
+      plain: "Checkout now charges the card before it saves the order.", collides: "high",
+      reason: 'Reads <code>order.Total</code>, which main renamed. <a href="#issue-1" data-goto="issues">Issue 1</a>' },
+    { id: "S2", area: "Config", what: "Adds <code>PAYMENTS_KEY</code>.", plain: "One new secret.", collides: "none", reason: "" }
+  ],
+  targetAreas: [
+    { id: "T1", area: "Orders", what: "<code>Total</code> becomes <code>TotalCents</code> (an integer).",
+      plain: "Prices are now whole cents, not decimals.", collides: "high", reason: 'Every reader of <code>Total</code>. <a href="#issue-1" data-goto="issues">Issue 1</a>' }
+  ],
+
+  combined: {
+    basePara: "The branches split at <code>9c8d7e6</code> on 18 Nov. They have never been merged since.",  // (html)
+    sourceDid: "card payments",    // a few words each, for the big-picture flowchart (required)
+    targetDid: "money in cents",
+    clean: 40,                     // how many files merged without a conflict marker; the chart adds how many of them still need checking (from risky)
+    point: "Main changed how money is stored, and the payments branch was written against the old shape. Every place the new code reads a price has to switch to cents."   // (html)
+  },
+
+  // Files with conflict markers. kind: UU both edited · AA both added · DU deleted on target, edited on source · UD the reverse.
+  // files: how many files the row stands for when trivially related files share a row (default 1). what (html).
+  conflicts: [
+    { file: "orders/checkout.go", kind: "UU", hunks: 2, what: "Main renamed the field; payments added a call that reads it.", issues: [1] }
+  ],
+  // Clean merges that still need checking. risk: high | med | low; why (html). Empty: the page says none were found.
+  risky: [
+    { file: "payments/refund.go", risk: "med", why: "Calls <code>client.Do(req)</code>; main's new HTTP client wants a context first.", issues: [2] }
+  ],
+
+  // The first pass. sev: crit | warn | info; what, single (html). decision: "D1" (a card), "small" (Small fixes)
+  // or "" (no decision needed).
+  issues: [
+    { n: 1, sev: "crit", title: "Payments reads a price field main removed",
+      what: "<code>checkout.go:88</code> reads <code>order.Total</code>; main replaced it with <code>TotalCents</code>.",
+      example: "amount := order.Total * 100  // order.Total no longer exists",
+      flow: 'A["checkout charges the card"] --> B["reads order.Total"]\n  B -->|"field renamed on main"| C["build fails"]',
+      decision: "D1" },
+    { n: 2, sev: "warn", title: "Refunds use the old HTTP client call",
+      what: "<code>refund.go:41</code> calls <code>client.Do(req)</code> without a context.",
+      example: "resp, err := client.Do(req)", single: "the call fails to compile, nothing chains from it", decision: "small" },
+    { n: 3, sev: "info", title: "Both branches bumped the Go version", what: "Both say Go 1.24; nothing to do.", decision: "" }
+  ],
+
+  // Verification rounds, oldest first. Each round shape:
+  //   { checks: 12, how: "(html) what was really run", changed: "(html, optional) the biggest corrections",
+  //     findings: [ same shape as issues, numbers continuing from them, plus tag: "new" | "up" (Escalated)
+  //       and, optional, replaces: 2 when the finding takes the place of an earlier issue (an escalation):
+  //       that issue leaves the header counts and its "Decided in" reads "Replaced by" this finding ],
+  //     claims: [ { group: "Issues tab", rows: [ { claim: "Issue 1", issue: 1, verdict: "holds", found: "(html)" } ] } ],
+  //       verdict: holds | corrected | partly | wrong | open (Not checked). A claim marked wrong names its
+  //       issue in "issue": that issue is withdrawn, so it leaves the header counts, needs no card, and
+  //       its "Decided in" reads "Withdrawn in Verification N".
+  //     refuted: [ { suspicion: "", basis: "(html)" } ],
+  //     onTheWay: [ { name: "", what: "(html)", effect: "" } ]   (optional: bugs the same on both branches),
+  //     unchecked: [ { item: "", why: "" } ] }
+  rounds: [],
+
+  decisions: {
+    basisNote: "These are the choices from the first analysis.",   // (html) after a round: "This list supersedes the earlier tabs; where they disagree, this one is right." plus what changed most
+    before: [],             // [{ title, html }]: anything to settle before the merge starts (red boxes)
+    glossary: [             // only terms a newcomer would not know; def (html)
+      { term: "cents", def: "Money stored as a whole number: £12.50 is 1250." }
+    ],
+    // One card per decision, critical first. sev: crit | warn | info. status (after a round only):
+    // confirmed | corrected | new. point, going, problem, why, single (html). options: name (short, for
+    // the glance table), do, get, risk (html), effort S|M|L. rec: the recommended option's number, written
+    // as a number (1, not "1"). risk: Low | Medium | High, if the user follows the recommendation.
+    // The card lists the issues that name it in "decision" by itself. covers: [2, 4] (optional) adds
+    // earlier issues whose "decision" names a card that no longer exists; withdrawn issues are left out.
+    cards: [
+      { id: "D1", sev: "crit", title: "How should payments read the price?",
+        point: "Payments must read cents now. The question is whether to convert at the call or change the gateway too.",
+        going: "Main stores prices as <code>TotalCents</code>; payments' <code>charge()</code> takes a decimal amount.",
+        problem: "Left alone the merge does not build; converted wrongly, customers are charged 100 times too much.",
+        example: "func (g *Gateway) Charge(amount float64) error",
+        flow: 'A["order.TotalCents = 1250"] --> B["Charge(1250)"]\n  B -->|"gateway expects pounds"| C["£1250 charged"]',
+        options: [
+          { name: "gateway takes cents", do: "<code>Charge(amountCents int64)</code>, callers pass <code>TotalCents</code>.", get: "One unit everywhere.", risk: "Two other callers change too.", effort: "M" },
+          { name: "convert at the call", do: "<code>Charge(float64(order.TotalCents) / 100)</code>.", get: "Smallest change.", risk: "Floats for money stay.", effort: "S" }
+        ],
+        rec: 1, why: "Money in one integer unit removes the rounding bug class for good.", risk: "Low" }
+    ],
+    // No decision needed. status: fix | step (Missing a step) | watch (Watch out) | leave (Leave it); what (html).
+    small: [
+      { name: "Refund call", status: "fix", what: "Pass the request context to <code>client.Do</code>; there is one right answer." }
+    ],
+    // Found along the way, one row each: { id: "F1", origin, title, what (html), rec }.
+    // origin: "Pre-existing" | "New on <source>" | "New on <target>", with the real branch name
+    // (for example "New on main"). rec: fix (in the merge) | yes (write up) | skip.
+    followups: [],
+    // The "What happens after you decide" box.
+    after: {
+      tests: "go test ./... and golangci-lint run",                  // the project's test and lint commands (required)
+      handoff: "hand off, uncommitted",                             // the last flowchart step, from the commit preference (required)
+      gitTitle: "Nothing is committed or pushed",
+      gitLine: "The result stays in the working tree for you to review and commit."   // (html) from the commit and push preferences
+    }
+  }
+};
+</script>
 
 <div class="page">
-
-<header>
-  <div class="eyebrow">Merge review · {{DATE, e.g. 4 Oct 2026}} · rev <span data-meta="rev">1</span></div>
-  <h1>Merging {{SOURCE_BRANCH}} into {{TARGET_BRANCH}}</h1>
-  <div class="direction">
-    <span class="branch source">{{SOURCE_BRANCH}} · {{SOURCE_SHORT_HASH}}</span>
-    <span class="arrow">into</span>
-    <span class="branch target">{{TARGET_BRANCH}} · {{TARGET_SHORT_HASH}}</span>
-  </div>
-  <p class="lede">Nothing has been merged yet. Each tab is one view of the merge. You make every choice on the <b>Decisions</b> tab, which reflects the latest verification. Every pick starts on the recommended option, so the bar at the bottom already holds a full reply: change what you disagree with, then copy it.</p>
-  <div class="stats">
-    <div class="stat"><b>{{N}}</b><span>commits on {{SOURCE_BRANCH}}</span></div>
-    <div class="stat"><b>{{N}}</b><span>commits on {{TARGET_BRANCH}}</span></div>
-    <div class="stat"><b>{{N}}</b><span>files changed on both</span></div>
-    <div class="stat"><b>{{N}}</b><span>files with conflict markers</span></div>
-    <div class="stat crit"><b>{{N}}</b><span>critical issues</span></div>
-    <div class="stat warn"><b>{{N}}</b><span>warnings</span></div>
-    <div class="stat info"><b>{{N}}</b><span>decisions for you</span></div>
-  </div>
+<header id="review-header">
+  <div id="review-head"></div>
 </header>
-
-<div class="tablist" role="tablist" aria-label="Merge review">
-  <button type="button" role="tab" data-tab="source" data-short="Source" id="tab-source" aria-controls="panel-source" aria-selected="false">{{SOURCE_BRANCH}}<small>Source branch · {{N}} areas</small></button>
-  <button type="button" role="tab" data-tab="target" data-short="Target" id="tab-target" aria-controls="panel-target" aria-selected="false">{{TARGET_BRANCH}}<small>Target branch · {{N}} areas</small></button>
-  <button type="button" role="tab" data-tab="combined" data-short="Combined" id="tab-combined" aria-controls="panel-combined" aria-selected="false">Combined<small>{{N}} conflicted · {{N}} risky clean merges</small></button>
-  <button type="button" role="tab" data-tab="issues" data-short="Issues" id="tab-issues" aria-controls="panel-issues" aria-selected="false">Issues<small>First pass · {{N}} issues</small></button>
-  <!-- verification round tab buttons go here, in order -->
-  <button type="button" role="tab" data-tab="decisions" data-short="Decisions" id="tab-decisions" aria-controls="panel-decisions" aria-selected="true">Decisions<small>{{N}} to decide</small></button>
-</div>
-
-<!-- ================= SOURCE BRANCH ================= -->
-<div role="tabpanel" data-tab="source" id="panel-source" aria-labelledby="tab-source" hidden>
-  <section>
-    <div class="section-head">
-      <h2>What {{SOURCE_BRANCH}} changed</h2>
-      <p>{{N}} commits and {{N}} files since the merge base. {{One-sentence summary of the branch's intent.}} The last column says how much each change collides with {{TARGET_BRANCH}}.</p>
-    </div>
-    <div class="table-wrap">
-      <table class="branch-table">
-        <thead><tr><th>#</th><th>Area</th><th>What changed</th><th>In plain words</th><th>Collides with {{TARGET_BRANCH}}</th></tr></thead>
-        <tbody>
-          <!-- repeat: one row per change area, numbered S1, S2, … Chip class: high | med | low | none -->
-          <tr><td class="num">S1</td><td><span class="area">{{Area}}</span><span class="sub">{{optional: PR numbers, migration ids}}</span></td><td>{{Technical summary with <code>names</code>}}</td><td>{{What it means, in plain words}}</td><td><span class="chip high">High</span><span class="sub">{{One-line reason, e.g. <a href="#issue-1" data-goto="issues">Issue 1</a>}}</span></td></tr>
-        </tbody>
-      </table>
-    </div>
-  </section>
-</div>
-
-<!-- ================= TARGET BRANCH ================= -->
-<div role="tabpanel" data-tab="target" id="panel-target" aria-labelledby="tab-target" hidden>
-  <section>
-    <div class="section-head">
-      <h2>What {{TARGET_BRANCH}} changed</h2>
-      <p>{{N}} commits and {{N}} files since the merge base. {{One-sentence summary of the branch's intent.}} The last column says how much each change collides with {{SOURCE_BRANCH}}.</p>
-    </div>
-    <div class="table-wrap">
-      <table class="branch-table">
-        <thead><tr><th>#</th><th>Area</th><th>What changed</th><th>In plain words</th><th>Collides with {{SOURCE_BRANCH}}</th></tr></thead>
-        <tbody>
-          <!-- repeat: one row per change area, numbered T1, T2, … -->
-          <tr><td class="num">T1</td><td><span class="area">{{Area}}</span></td><td>{{Technical summary with <code>names</code>}}</td><td>{{What it means, in plain words}}</td><td><span class="chip none">None</span></td></tr>
-        </tbody>
-      </table>
-    </div>
-  </section>
-</div>
-
-<!-- ================= COMBINED ================= -->
-<div role="tabpanel" data-tab="combined" id="panel-combined" aria-labelledby="tab-combined" hidden>
-  <section>
-    <div class="section-head">
-      <h2>Big picture</h2>
-      <p>{{One plain paragraph: the merge base <code>{{MERGE_BASE_SHORT_HASH}}</code> and its date, any earlier merge between the branches, and what the fetch/pull brought in.}}</p>
-    </div>
-    <pre class="mermaid">
-flowchart LR
-  MB["merge base {{MERGE_BASE_SHORT_HASH}}"] --> S["{{SOURCE_BRANCH}}: +{{N}} commits"]
-  MB --> T["{{TARGET_BRANCH}}: +{{N}} commits"]
-  S -->|"{{what the source branch did, in a few words}}"| M{"merge"}
-  T -->|"{{what the target branch did, in a few words}}"| M
-  M --> C["{{N}} files with conflict markers"]
-  M --> Q["{{N}} clean merges, {{how many still need checking}}"]
-    </pre>
-    <div class="point">
-      <strong>The one thing to understand</strong>
-      <p>{{The single most important fact about this merge, in plain words. Two to four sentences.}}</p>
-    </div>
-  </section>
-
-  <section>
-    <div class="section-head">
-      <h2>Conflict map</h2>
-      <p>The {{N}} files that will have conflict markers, and the issue that covers each one. Type: <b>UU</b> both edited · <b>AA</b> both added the same filename · <b>DU</b> deleted on {{TARGET_BRANCH}}, edited on {{SOURCE_BRANCH}} · <b>UD</b> edited on {{TARGET_BRANCH}}, deleted on {{SOURCE_BRANCH}}.</p>
-    </div>
-    <div class="table-wrap">
-      <table class="conflict-table">
-        <thead><tr><th>File</th><th>Type</th><th>What collides</th><th>Covered by</th></tr></thead>
-        <tbody>
-          <!-- repeat: one row per conflicted file; group trivially related files into one row -->
-          <tr><td><code>{{path/to/file}}</code></td><td><span class="chip kind">UU ×{{hunks}}</span></td><td>{{What each side did to it}}</td><td><a href="#issue-1" data-goto="issues">Issue 1</a></td></tr>
-        </tbody>
-      </table>
-    </div>
-  </section>
-
-  <section>
-    <div class="section-head">
-      <h2>Clean merges that still need checking</h2>
-      <p>Files changed on both sides that merged without a conflict marker, but where the two sides' changes don't agree. A clean merge is not a correct merge.</p>
-    </div>
-    <div class="table-wrap">
-      <table class="conflict-table">
-        <thead><tr><th>File</th><th>Risk</th><th>Why it is not safe</th><th>Covered by</th></tr></thead>
-        <tbody>
-          <!-- repeat; or one row: "None found: every clean merge was checked and is consistent." Chip: high | med | low -->
-          <tr><td><code>{{path/to/file}}</code></td><td><span class="chip med">Medium</span></td><td>{{e.g. one side changed a signature, the other added a caller using the old one}}</td><td><a href="#issue-2" data-goto="issues">Issue 2</a></td></tr>
-        </tbody>
-      </table>
-    </div>
-  </section>
-</div>
-
-<!-- ================= ISSUES (first pass) ================= -->
-<div role="tabpanel" data-tab="issues" id="panel-issues" aria-labelledby="tab-issues" hidden>
-  <section>
-    <div class="section-head">
-      <h2>Issues found</h2>
-      <p>The first pass. Each issue has a short explanation, a real example from the code and, where steps chain together, a flowchart. The last column says which decision covers it.</p>
-    </div>
-    <div class="filters" role="group" aria-label="Filter by severity">
-      <button type="button" data-filter="all" aria-pressed="true">All</button>
-      <button type="button" data-filter="crit" aria-pressed="false">Critical</button>
-      <button type="button" data-filter="warn" aria-pressed="false">Warning</button>
-      <button type="button" data-filter="info" aria-pressed="false">Info</button>
-    </div>
-    <div class="table-wrap">
-      <table class="issues">
-        <thead><tr><th>#</th><th>Severity</th><th>Issue</th><th>What's happening</th><th>Decided in</th></tr></thead>
-        <tbody>
-
-<!-- repeat: issue whose failure chains through steps. id="issue-<n>". data-sev / .sev class: crit | warn | info -->
-<tr class="issue" id="issue-1" data-sev="crit"><td class="num">1</td><td><span class="sev crit">Critical</span></td>
-<td><span class="title">{{Short issue title}}</span></td>
-<td>{{2–4 sentences with <code>file:line</code> references}}</td>
-<td><a href="#decision-D1" data-goto="decisions">D1</a></td></tr>
-<tr class="detail" data-sev="crit"><td></td><td colspan="4"><div class="detail-grid">
-<div><span class="label">Example</span><pre class="code">{{The real code line, error text or payload from this merge. Escape &lt; and &amp;.}}</pre></div>
-<div><span class="label">Flow</span><pre class="mermaid">
-flowchart LR
-  A["{{step 1}}"] --> B["{{step 2}}"]
-  B -->|"{{why}}"| C["{{what breaks}}"]
-</pre></div>
-</div></td></tr>
-
-<!-- repeat: single-step issue -->
-<tr class="issue" id="issue-2" data-sev="warn"><td class="num">2</td><td><span class="sev warn">Warning</span></td>
-<td><span class="title">{{Short issue title}}</span></td>
-<td>{{2–4 sentences with <code>file:line</code> references}}</td>
-<td>{{Small fixes}}</td></tr>
-<tr class="detail" data-sev="warn"><td></td><td colspan="4"><div class="detail-grid">
-<div><span class="label">Example</span><pre class="code">{{The real code line, error text or payload}}</pre></div>
-<div><span class="label">Single step</span><p>No flow to draw: {{why it is a single step}}.</p></div>
-</div></td></tr>
-
-<!-- repeat: info note (no detail row) -->
-<tr class="issue" id="issue-3" data-sev="info"><td class="num">3</td><td><span class="sev info">Info</span></td>
-<td><span class="title">{{Short note title}}</span></td>
-<td>{{What is worth knowing}}</td><td>No decision needed</td></tr>
-
-        </tbody>
-      </table>
-    </div>
-    <div class="legend">
-      <span><span class="sev crit">Critical</span> breaks at runtime or loses data if ignored</span>
-      <span><span class="sev warn">Warning</span> likely bug; your call</span>
-      <span><span class="sev info">Info</span> good to know</span>
-    </div>
-  </section>
-</div>
-
-<!-- verification round panels go here, in order -->
-
-<!-- ================= DECISIONS (always last; the only tab with pickers) ================= -->
-<div role="tabpanel" data-tab="decisions" id="panel-decisions" aria-labelledby="tab-decisions">
-
-  <section>
-    <div class="point ok">
-      <strong>Based on <span data-basis>the first pass</span></strong>
-      <p>{{After a verification round: "This list supersedes the earlier tabs; where they disagree, this one is right." plus what changed most. First pass only: say these are the choices from the first analysis.}}</p>
-    </div>
-    <!-- optional: anything that must happen before the merge starts -->
-    <div class="point crit">
-      <strong>{{Settle X before the merge starts}}</strong>
-      <p>{{Why, in plain words.}}</p>
-    </div>
-  </section>
-
-  <!-- optional: only when the cards use terms a newcomer wouldn't know -->
-  <section>
-    <div class="section-head">
-      <h2>Words used here</h2>
-    </div>
-    <dl class="glossary">
-      <!-- repeat -->
-      <div><dt>{{term}}</dt><dd>{{Plain-words definition, with an example from this merge.}}</dd></div>
-    </dl>
-  </section>
-
-  <section>
-    <div class="section-head">
-      <h2>Recommendations at a glance</h2>
-      <p>Effort is a rough guess: <span class="effort">S</span> a few hours · <span class="effort">M</span> about a day · <span class="effort">L</span> several days. Risk is what could go wrong if you follow the recommendation. Each card below explains why.</p>
-    </div>
-    <div class="table-wrap">
-      <table class="verdicts">
-        <thead><tr><th>#</th><th>Decision</th><th>Recommended</th><th>Effort</th><th>Risk</th></tr></thead>
-        <tbody>
-          <!-- repeat: one row per decision card -->
-          <tr><td class="num"><a href="#decision-D1" data-goto="decisions">D1</a></td><td>{{Decision title}}</td><td>{{1 · short name of the option}}</td><td><span class="effort">{{S|M|L}}</span></td><td>{{Low | Medium | High}}</td></tr>
-        </tbody>
-      </table>
-    </div>
-    <div class="recbox">
-      <p><strong>Every pick starts on its recommendation</strong>, follow-ups included, so the reply below is ready to copy as it is. Change any pick you disagree with; this button puts them all back.</p>
-      <button type="button" class="userec">Reset to recommendations</button>
-    </div>
-  </section>
-
-  <section>
-    <div class="section-head">
-      <h2>The decisions, one at a time</h2>
-      <p>Each card says what is going on, why it is a problem, a real example, the options, and what we recommend. Its picker starts on the recommendation. "Other" means you'll describe your own approach in the reply.</p>
-    </div>
-    <div class="filters" role="group" aria-label="Filter decisions by severity">
-      <button type="button" data-filter="all" aria-pressed="true">All</button>
-      <button type="button" data-filter="crit" aria-pressed="false">Critical</button>
-      <button type="button" data-filter="warn" aria-pressed="false">Warning</button>
-      <button type="button" data-filter="info" aria-pressed="false">Info</button>
-    </div>
-    <div class="dcards">
-
-<!-- repeat: one card per decision, critical first. id="decision-D<n>". data-sev / .sev: crit | warn | info.
-     Status chip (only after a verification round): v-ok Confirmed | v-part Corrected | new New.
-     data-rec on the select = the recommended option value. One <option> per option row, then Other. -->
-<article class="dcard" id="decision-D1" data-sev="crit">
-  <div class="dcard-head"><span class="num">D1</span><h3>{{Decision title in plain words}}</h3><span class="sev crit">Critical</span><span class="chip v-ok">Confirmed</span></div>
-  <p class="thepoint">{{One or two sentences: the point, before any detail.}}</p>
-  <div class="explain">
-    <div><span class="label">What's going on</span><p>{{What each branch did, with <code>file:line</code> references. Covers <a href="#issue-1" data-goto="issues">issue 1</a>.}}</p></div>
-    <div><span class="label">Why it's a problem</span><p>{{The concrete thing that breaks if ignored.}}</p></div>
-  </div>
-  <div class="explain">
-    <div><span class="label">Example</span><pre class="code">{{The real code line, error text or payload. Escape &lt; and &amp;.}}</pre></div>
-    <!-- multi-step: a flow. Single step: <div><span class="label">Single step</span><p>No flow to draw: {{why}}.</p></div> -->
-    <div><span class="label">How it goes wrong</span><pre class="mermaid">
-flowchart LR
-  A["{{step 1}}"] --> B["{{step 2}}"]
-  B --> C["{{what breaks}}"]
-</pre></div>
-  </div>
-  <div class="table-wrap"><table class="opts">
-    <thead><tr><th>Option</th><th>What you do</th><th>What you get</th><th>Risk</th><th>Effort</th></tr></thead>
-    <tbody>
-      <!-- repeat: one row per option; class="rec" and "✓" on the recommended one -->
-      <tr class="rec"><td>1 ✓</td><td>{{The resulting code or behaviour}}</td><td>{{The outcome}}</td><td>{{What could go wrong}}</td><td><span class="effort">{{S|M|L}}</span></td></tr>
-      <tr><td>2</td><td>{{The resulting code or behaviour}}</td><td>{{The outcome}}</td><td>{{What could go wrong}}</td><td><span class="effort">{{S|M|L}}</span></td></tr>
-    </tbody>
-  </table></div>
-  <div class="recbox"><p><strong>Recommendation: option {{1}}.</strong> {{Why, in one or two sentences.}}</p>
-  <select class="pick" data-issue="D1" data-rec="1" aria-label="Pick for D1"><option value="">—</option><option>1</option><option>2</option><option value="other">Other</option></select></div>
-</article>
-
-    </div>
-  </section>
-
-  <section>
-    <div class="section-head">
-      <h2>Small fixes and notes, no decision needed</h2>
-      <p>These have one right answer, or are only worth knowing. They are applied (or left alone) as described.</p>
-    </div>
-    <div class="table-wrap">
-      <table class="verdicts">
-        <thead><tr><th>Item</th><th>Status</th><th>In plain words</th></tr></thead>
-        <tbody>
-          <!-- repeat. Status chip: v-ok Fix | v-part Missing a step | v-open Watch out | none Leave it -->
-          <tr><td>{{Short name}}</td><td><span class="chip v-ok">Fix</span></td><td>{{What will be done, and why there is only one right answer}}</td></tr>
-        </tbody>
-      </table>
-    </div>
-  </section>
-
-  <!-- optional -->
-  <section>
-    <div class="section-head">
-      <h2>Follow-ups after the merge</h2>
-      <p>Found along the way. Pick what to do with each one.</p>
-    </div>
-    <div class="table-wrap">
-      <table class="issues">
-        <thead><tr><th>#</th><th>Origin</th><th>What it is</th><th>In plain words</th><th>Action (recommended ✓)</th></tr></thead>
-        <tbody>
-          <!-- repeat: F1, F2, … Put "✓" on the recommended option label and set data-rec to its value -->
-          <tr class="issue" data-sev="ok"><td class="num">F1</td><td><span class="chip v-open">{{Pre-existing | New on SOURCE | New on TARGET}}</span></td>
-          <td><span class="title">{{Short name}}</span></td>
-          <td>{{What it is and what a user would see}}</td>
-          <td><select class="pick" data-issue="F1" data-rec="yes" aria-label="Action for follow-up F1"><option value="">—</option><option value="fix">Fix in the merge</option><option value="yes">Write up ✓</option><option value="skip">Skip</option></select></td></tr>
-        </tbody>
-      </table>
-    </div>
-  </section>
-
-  <section>
-    <div class="section-head">
-      <h2>What happens after you decide</h2>
-    </div>
-    <pre class="mermaid">
-flowchart LR
-  P["your picks"] --> B["backup ref saved"]
-  B --> M["git merge --no-commit --no-ff {{SOURCE_BRANCH}}"]
-  M --> R["resolve markers by your choices"]
-  R --> S["apply the semantic fixes"]
-  S --> T["{{the project's test and lint commands}}"]
-  T --> H["{{hand off, uncommitted | commit as your preference says}}"]
-    </pre>
-    <div class="point">
-      <strong>{{Nothing is committed or pushed | What happens to git afterwards}}</strong>
-      <p>I show a summary of your picks and wait for your go-ahead. Then I save a backup ref, merge with <code>--no-commit</code>, apply your choices and run {{the project's test and lint commands}}. {{One sentence from your saved commit and push preferences, e.g. "The result stays in the working tree for you to review and commit." or "Once the checks pass I commit it; you push."}} If a code path can't be exercised, I'll name it.</p>
-    </div>
-  </section>
-</div>
-
+<div class="review-error" id="review-error" role="alert" hidden></div>
+<div class="tablist" role="tablist" aria-label="Merge review" id="review-tabs"></div>
+<div id="review-panels"></div>
 </div>
 
 <div class="replybar" role="region" aria-label="Your reply">
@@ -597,215 +392,566 @@ flowchart LR
   </div>
 </div>
 
-<!-- ================= VERIFICATION ROUND TEMPLATES (inert; delete before publishing) =================
-     Round N: put the button just before the Decisions button and the panel just before the
-     Decisions panel, replace every verify-N / Verification N with the real number, fill it in,
-     then rebuild the Decisions tab. New findings continue the issue numbering (id="issue-<n>").
-     Keep the D- and F-numbers of decisions that still stand. -->
-<template id="tpl-verification-tab">
-  <button type="button" role="tab" data-tab="verify-N" data-short="Verification N" id="tab-verify-N" aria-controls="panel-verify-N" aria-selected="false">Verification N<small>{{N}} new · {{N}} corrected · {{N}} refuted</small></button>
-</template>
+<script id="review-render">
+/* The drawing script. Keep it as it is; only the REVIEW block above changes from merge to merge.
+   window.MR is the pure half (vocabulary, counts, checks), which check-review.mjs runs with no
+   browser. The second half draws the page. It runs synchronously at the end of the body, so every
+   pre.mermaid exists before the Artifact host renders them. */
+window.MR = (function () {
+  var SEV = { crit: "Critical", warn: "Warning", info: "Info" };
+  var COLLIDE = { high: "High", med: "Medium", low: "Low", none: "None" };
+  var RISK = { high: "High", med: "Medium", low: "Low" };
+  var KINDS = ["UU", "AA", "DU", "UD"];
+  var VERDICT = { holds: ["v-ok", "Holds"], corrected: ["v-part", "Corrected"], partly: ["v-part", "Partly"], wrong: ["v-bad", "Wrong"], open: ["v-open", "Not checked"] };
+  var CARD_STATUS = { confirmed: ["v-ok", "Confirmed"], corrected: ["v-part", "Corrected"], "new": ["new", "New"] };
+  var SMALL = { fix: ["v-ok", "Fix"], step: ["v-part", "Missing a step"], watch: ["v-open", "Watch out"], leave: ["none", "Leave it"] };
+  var FOLLOW = { fix: "Fix in the merge", yes: "Write up", skip: "Skip" };
+  var TAG = { "new": ["new", "New"], up: ["up", "Escalated"] };
+  var EFFORT = ["S", "M", "L"];
 
-<template id="tpl-verification-panel">
-<div role="tabpanel" data-tab="verify-N" id="panel-verify-N" aria-labelledby="tab-verify-N" hidden>
+  function list(v) { return Array.isArray(v) ? v : v == null || v === "" ? [] : [v]; }
+  function arr(o, k) { return o && Array.isArray(o[k]) ? o[k] : []; }
+  function dec(R) { return R.decisions && typeof R.decisions === "object" ? R.decisions : {}; }
+  function rounds(R) { return arr(R, "rounds"); }
+  function cards(R) { return arr(dec(R), "cards"); }
+  function followups(R) { return arr(dec(R), "followups"); }
 
-  <section>
-    <div class="stats">
-      <div class="stat"><b>{{N}}</b><span>independent checks</span></div>
-      <div class="stat crit"><b>{{N}}</b><span>new findings</span></div>
-      <div class="stat warn"><b>{{N}}</b><span>earlier claims corrected</span></div>
-      <div class="stat ok"><b>{{N}}</b><span>suspicions refuted</span></div>
-    </div>
-    <div class="point ok">
-      <strong>How this round was checked</strong>
-      <p>{{What was actually run: trial merge in a throwaway worktree, which compilers, linters and test suites, what was re-checked by hand. Say that nothing in the real repository was changed.}}</p>
-    </div>
-    <!-- optional -->
-    <div class="point crit">
-      <strong>What changed most</strong>
-      <p>{{The one to three biggest corrections or new findings, in plain words.}}</p>
-    </div>
-  </section>
+  // Every issue, the first pass then each round's findings, with the tab it sits on.
+  function allIssues(R) {
+    var out = arr(R, "issues").map(function (i) { return { issue: i, tab: "issues" }; });
+    rounds(R).forEach(function (r, k) {
+      arr(r, "findings").forEach(function (f) { out.push({ issue: f, tab: "verify-" + (k + 1) }); });
+    });
+    return out;
+  }
+  function issueTab(R, n) {
+    var hit = allIssues(R).filter(function (x) { return x.issue.n === n; })[0];
+    return hit ? hit.tab : "issues";
+  }
+  // Issues a later round took back: a claim marked wrong names its issue, or a finding replaces
+  // one (replaces: n). Each entry gives the round and, for a replacement, the finding (by).
+  function withdrawals(R) {
+    var w = [];
+    rounds(R).forEach(function (r, k) {
+      arr(r, "claims").forEach(function (g) {
+        arr(g, "rows").forEach(function (c) { if (c.verdict === "wrong" && c.issue != null) w.push({ n: c.issue, round: k + 1 }); });
+      });
+      arr(r, "findings").forEach(function (f) { if (f.replaces != null) w.push({ n: f.replaces, round: k + 1, by: f.n }); });
+    });
+    return w;
+  }
+  // Withdrawn issue numbers: they leave the header counts and need no decision.
+  function withdrawn(R) { return withdrawals(R).map(function (x) { return x.n; }); }
+  // An issue both refuted and replaced shows the replacement, which says more.
+  function withdrawalOf(R, n) {
+    var w = withdrawals(R).filter(function (x) { return x.n === n; });
+    return w.filter(function (x) { return x.by != null; })[0] || w[0] || null;
+  }
+  function counts(R) {
+    var gone = withdrawn(R);
+    var live = allIssues(R).map(function (x) { return x.issue; }).filter(function (i) { return gone.indexOf(i.n) < 0; });
+    return {
+      crit: live.filter(function (i) { return i.sev === "crit"; }).length,
+      warn: live.filter(function (i) { return i.sev === "warn"; }).length,
+      decisions: cards(R).length,
+      conflictFiles: arr(R, "conflicts").reduce(function (s, c) { return s + (Number(c.files) || 1); }, 0),
+      risky: arr(R, "risky").length
+    };
+  }
+  function roundCounts(r) {
+    var rows = [].concat.apply([], arr(r, "claims").map(function (g) { return arr(g, "rows"); }));
+    return {
+      found: arr(r, "findings").length,
+      corrected: rows.filter(function (c) { return ["corrected", "partly", "wrong"].indexOf(c.verdict) >= 0; }).length,
+      refuted: arr(r, "refuted").length
+    };
+  }
+  // The round the Decisions tab is based on: the last one, or the first pass.
+  function basis(R) {
+    var n = rounds(R).length;
+    return n ? { id: "verify-" + n, name: "Verification " + n } : { id: "issues", name: "the first pass" };
+  }
+  // The issues a card covers: those whose decision names it, plus its own covers list, less
+  // the withdrawn ones.
+  function issuesFor(R, cardId) {
+    var card = cards(R).filter(function (c) { return c.id === cardId; })[0] || {};
+    var extra = list(card.covers), gone = withdrawn(R);
+    return allIssues(R).map(function (x) { return x.issue; }).filter(function (i) {
+      return gone.indexOf(i.n) < 0 && (i.decision === cardId || extra.indexOf(i.n) >= 0);
+    }).map(function (i) { return i.n; });
+  }
+  // The ids of the cards that cover issue n.
+  function cardsFor(R, n) {
+    return cards(R).filter(function (c) { return issuesFor(R, c.id).indexOf(n) >= 0; }).map(function (c) { return c.id; });
+  }
 
-  <section>
-    <div class="section-head">
-      <h2>New findings</h2>
-      <p>Things the earlier tabs missed. Each one is decided on the Decisions tab.</p>
-    </div>
-    <div class="filters" role="group" aria-label="Filter by severity">
-      <button type="button" data-filter="all" aria-pressed="true">All</button>
-      <button type="button" data-filter="crit" aria-pressed="false">Critical</button>
-      <button type="button" data-filter="warn" aria-pressed="false">Warning</button>
-      <button type="button" data-filter="info" aria-pressed="false">Info</button>
-    </div>
-    <div class="table-wrap">
-      <table class="issues">
-        <thead><tr><th>#</th><th>Severity</th><th>Finding</th><th>What's happening</th><th>Decided in</th></tr></thead>
-        <tbody>
-<!-- repeat: same row + detail pair as on the Issues tab. Chip after the severity: new (New) | up (Escalated) -->
-<tr class="issue" id="issue-{{N}}" data-sev="crit"><td class="num">{{N}}</td><td><span class="sev crit">Critical</span><span class="sub"><span class="chip new">New</span></span></td>
-<td><span class="title">{{Short finding title}}</span></td>
-<td>{{2–4 sentences with <code>file:line</code> references}}</td>
-<td><a href="#decision-D3" data-goto="decisions">D3</a></td></tr>
-<tr class="detail" data-sev="crit"><td></td><td colspan="4"><div class="detail-grid">
-<div><span class="label">Verified in the code</span><pre class="code">{{The real code or tool output}}</pre></div>
-<div><span class="label">Flow</span><pre class="mermaid">
-flowchart LR
-  A["{{step 1}}"] --> B["{{step 2}}"]
-</pre></div>
-</div></td></tr>
-        </tbody>
-      </table>
-    </div>
-  </section>
+  function problems(R) {
+    var out = [], seen = {};
+    function dup(kind, id) {
+      var k = kind + ":" + id;
+      if (seen[k]) out.push("Two " + kind + "s share the id " + id + ".");
+      seen[k] = true;
+    }
+    if (R.sample) out.push("REVIEW still holds the template's sample (sample: true): replace the sample data and delete that line.");
+    if (!R.source || !R.target) out.push("source and target are both required.");
+    if (!(Number(R.rev) >= 1) || Math.floor(Number(R.rev)) !== Number(R.rev)) out.push("rev must be a whole number from 1; bump it on every publish.");
+    if (!R.updated) out.push("updated is empty (UTC, YYYY-MM-DD HH:MM UTC).");
+    // The flowcharts' labels: an empty one would break the chart.
+    var cb = R.combined || {}, after = dec(R).after || {};
+    ["sourceDid", "targetDid"].forEach(function (k) {
+      if (!String(cb[k] == null ? "" : cb[k]).trim()) out.push("combined." + k + " is empty: a few words for the big-picture flowchart.");
+    });
+    if (!Number.isInteger(cb.clean) || cb.clean < 0) out.push("combined.clean is the number of files that merged without a conflict marker (a whole number).");
+    ["tests", "handoff"].forEach(function (k) {
+      if (!String(after[k] == null ? "" : after[k]).trim()) out.push("decisions.after." + k + " is empty: the \"What happens after you decide\" flowchart needs it.");
+    });
+    ["sourceAreas", "targetAreas"].forEach(function (k) {
+      arr(R, k).forEach(function (a) {
+        dup("area", a.id);
+        if (!COLLIDE[a.collides]) out.push("Area " + a.id + ": unknown collides \"" + a.collides + "\" (use high, med, low, none).");
+      });
+    });
+    var ns = allIssues(R).map(function (x) { return x.issue.n; });
+    var ids = cards(R).map(function (c) { return c.id; });
+    var gone = withdrawn(R);
+    allIssues(R).forEach(function (x) {
+      var i = x.issue, w = "Issue " + i.n;
+      dup("issue", i.n);
+      if (typeof i.n !== "number") out.push("An issue has no number (n).");
+      if (!SEV[i.sev]) out.push(w + ": unknown sev \"" + i.sev + "\" (use crit, warn, info).");
+      if (!i.title) out.push(w + " has no title.");
+      if ((i.sev === "crit" || i.sev === "warn") && !i.flow && !i.single) out.push(w + " needs a flow, or single (why there is no flow).");
+      if (x.tab !== "issues" && i.tag && !TAG[i.tag]) out.push(w + ": unknown tag \"" + i.tag + "\" (use new, up).");
+      if (x.tab !== "issues" && i.replaces != null) {
+        if (ns.indexOf(i.replaces) < 0) out.push(w + " replaces issue " + i.replaces + ", which does not exist.");
+        else if (i.replaces === i.n) out.push(w + " replaces itself; replaces names the earlier issue it takes the place of.");
+      }
+      // A withdrawn issue needs no decision; a rebuilt card can claim an issue with covers.
+      if (gone.indexOf(i.n) >= 0 || cardsFor(R, i.n).length) return;
+      if (i.decision && i.decision !== "small" && ids.indexOf(i.decision) < 0) out.push(w + " is decided in " + i.decision + ", which has no card.");
+      if (i.sev === "crit" && !i.decision) out.push(w + " is critical but no decision covers it.");
+    });
+    function refs(kind, rows) {
+      rows.forEach(function (r) {
+        list(r.issues).forEach(function (n) {
+          if (ns.indexOf(n) < 0) out.push(kind + " " + r.file + " points at issue " + n + ", which does not exist.");
+        });
+      });
+    }
+    arr(R, "conflicts").forEach(function (c) {
+      if (KINDS.indexOf(c.kind) < 0) out.push("Conflict " + c.file + ": unknown kind \"" + c.kind + "\" (use UU, AA, DU, UD).");
+    });
+    arr(R, "risky").forEach(function (r) {
+      if (!RISK[r.risk]) out.push("Clean merge " + r.file + ": unknown risk \"" + r.risk + "\" (use high, med, low).");
+    });
+    refs("Conflict", arr(R, "conflicts"));
+    refs("Clean merge", arr(R, "risky"));
+    rounds(R).forEach(function (r, k) {
+      arr(r, "claims").forEach(function (g) {
+        arr(g, "rows").forEach(function (c) {
+          var w = "Verification " + (k + 1) + ", claim " + c.claim;
+          if (!VERDICT[c.verdict]) out.push(w + ": unknown verdict \"" + c.verdict + "\" (use holds, corrected, partly, wrong, open).");
+          if (c.issue != null && ns.indexOf(c.issue) < 0) out.push(w + " points at issue " + c.issue + ", which does not exist.");
+          else if (c.verdict === "wrong" && c.issue == null) out.push(w + " is marked wrong but names no issue. Give the issue's number in issue, or use corrected for a claim that is not an issue.");
+        });
+      });
+    });
+    cards(R).forEach(function (c) {
+      var w = "Decision " + c.id, o = arr(c, "options");
+      dup("decision", c.id);
+      if (!/^D\d+$/.test(String(c.id))) out.push(w + ": decision ids are D1, D2, ….");
+      if (!SEV[c.sev]) out.push(w + ": unknown sev \"" + c.sev + "\" (use crit, warn, info).");
+      if (c.status && !CARD_STATUS[c.status]) out.push(w + ": unknown status \"" + c.status + "\" (use confirmed, corrected, new).");
+      if (!c.title || !c.point) out.push(w + " needs a title and a point.");
+      if (o.length < 2) out.push(w + " needs at least two options.");
+      o.forEach(function (op, k) {
+        if (!op.name || !op.do) out.push(w + ", option " + (k + 1) + ": needs a name and a do.");
+        if (op.effort && EFFORT.indexOf(op.effort) < 0) out.push(w + ", option " + (k + 1) + ": effort is S, M or L.");
+      });
+      if (!(Number.isInteger(c.rec) && c.rec >= 1 && c.rec <= o.length)) out.push(w + ": rec " + JSON.stringify(c.rec) + " is not one of its options (a whole number from 1 to " + o.length + ").");
+      list(c.covers).forEach(function (n) {
+        if (ns.indexOf(n) < 0) out.push(w + " covers issue " + n + ", which does not exist.");
+      });
+    });
+    arr(dec(R), "small").forEach(function (s) {
+      if (!SMALL[s.status]) out.push("Small fix " + s.name + ": unknown status \"" + s.status + "\" (use fix, step, watch, leave).");
+    });
+    var origins = ["Pre-existing", "New on " + R.source, "New on " + R.target];
+    followups(R).forEach(function (f) {
+      var w = "Follow-up " + f.id;
+      dup("follow-up", f.id);
+      if (!/^F\d+$/.test(String(f.id))) out.push(w + ": follow-up ids are F1, F2, ….");
+      if (!f.title) out.push(w + " has no title.");
+      if (origins.indexOf(f.origin) < 0) out.push(w + ": origin is \"" + origins.join("\", \"") + "\".");
+      if (!FOLLOW[f.rec]) out.push(w + ": rec is fix, yes or skip.");
+    });
+    // A hand-written link must name the tab its target sits on, or the click opens the wrong tab.
+    var tabOf = {};
+    allIssues(R).forEach(function (x) { tabOf["issue-" + x.issue.n] = x.tab; });
+    ids.forEach(function (id) { tabOf["decision-" + id] = "decisions"; });
+    (function scan(v, key) {
+      if (v && typeof v === "object") { Object.keys(v).forEach(function (k) { scan(v[k], k); }); return; }
+      if (typeof v !== "string" || key === "example" || key === "flow") return;
+      (v.match(/<a\s[^>]*>/gi) || []).forEach(function (tag) {
+        var href = /href\s*=\s*["']#((?:issue|decision)-[^"']*)["']/i.exec(tag);
+        var go = /data-goto\s*=\s*["']([^"']*)["']/i.exec(tag);
+        if (!href) return;
+        var want = tabOf[href[1]];
+        if (!want) out.push("A link to #" + href[1] + " points at nothing on the page.");
+        else if (!go) out.push("A link to #" + href[1] + " has no data-goto: add data-goto=\"" + want + "\".");
+        else if (go[1] !== want) out.push("A link to #" + href[1] + " has data-goto=\"" + go[1] + "\", but it sits on the " + want + " tab: use data-goto=\"" + want + "\".");
+      });
+    })(R, "");
+    return out;
+  }
 
-  <section>
-    <div class="section-head">
-      <h2>Every earlier claim, checked</h2>
-      <p>One row per claim on the earlier tabs. "Holds" means it was right as written.</p>
-    </div>
-    <!-- repeat: one group per earlier tab -->
-    <span class="group-label">{{e.g. Issues tab}}</span>
-    <div class="table-wrap">
-      <table class="claims">
-        <thead><tr><th>Claim</th><th>Verdict</th><th>What we found</th></tr></thead>
-        <tbody>
-          <!-- repeat. Verdict chip: v-ok (Holds) | v-part (Corrected, Partly) | v-bad (Wrong) | v-open (Not checked) -->
-          <tr><td>{{Issue 1 | S3 | D2 | Counts}}</td><td><span class="chip v-ok">Holds</span></td><td>{{What we found}}</td></tr>
-        </tbody>
-      </table>
-    </div>
-  </section>
+  // Worth a second look, but not wrong: check-review.mjs prints these and still passes.
+  function warnings(R) {
+    var out = [];
+    rounds(R).forEach(function (r, k) {
+      arr(r, "findings").forEach(function (f) {
+        if (f.tag === "up" && f.replaces == null) out.push("Issue " + f.n + " (Verification " + (k + 1) + ") is Escalated but has no replaces. If it escalates an earlier issue, give that issue's number in replaces, so the header doesn't count both.");
+      });
+    });
+    return out;
+  }
 
-  <section>
-    <div class="section-head">
-      <h2>Refuted</h2>
-      <p>Suspicions that turned out wrong. Worth recording, because it shows where no merge effort is needed.</p>
-    </div>
-    <div class="table-wrap">
-      <table class="verdicts">
-        <thead><tr><th>What was suspected</th><th>Verdict</th><th>Basis</th></tr></thead>
-        <tbody>
-          <!-- repeat -->
-          <tr><td>{{The suspicion}}</td><td><span class="sev ok">Refuted</span></td><td>{{The evidence, e.g. the command that was run and its result}}</td></tr>
-        </tbody>
-      </table>
-    </div>
-  </section>
+  return {
+    SEV: SEV, COLLIDE: COLLIDE, RISK: RISK, VERDICT: VERDICT, CARD_STATUS: CARD_STATUS, SMALL: SMALL,
+    FOLLOW: FOLLOW, TAG: TAG, list: list, arr: arr, dec: dec, rounds: rounds, cards: cards,
+    followups: followups, allIssues: allIssues, issueTab: issueTab, withdrawals: withdrawals,
+    withdrawn: withdrawn, withdrawalOf: withdrawalOf, counts: counts, roundCounts: roundCounts,
+    basis: basis, issuesFor: issuesFor, cardsFor: cardsFor, problems: problems, warnings: warnings
+  };
+})();
 
-  <!-- optional -->
-  <section>
-    <div class="section-head">
-      <h2>Found on the way, not caused by this merge</h2>
-      <p>Bugs that are the same on both branches. They are not merge decisions; the Decisions tab lists them as follow-ups.</p>
-    </div>
-    <div class="table-wrap">
-      <table class="verdicts">
-        <thead><tr><th>Bug</th><th>Effect</th></tr></thead>
-        <tbody>
-          <!-- repeat -->
-          <tr><td><b>{{Short name.}}</b> {{What is wrong, with <code>names</code>.}}</td><td>{{What a user would see}}</td></tr>
-        </tbody>
-      </table>
-    </div>
-  </section>
-
-  <section>
-    <div class="section-head">
-      <h2>What we could not check</h2>
-    </div>
-    <div class="table-wrap">
-      <table class="verdicts">
-        <thead><tr><th>Item</th><th>Why</th></tr></thead>
-        <tbody>
-          <!-- repeat, or write one row: "Nothing; every claim was checked." -->
-          <tr><td>{{What stayed unverified}}</td><td>{{Why}}</td></tr>
-        </tbody>
-      </table>
-    </div>
-  </section>
-</div>
-</template>
-
-<script>
 (function () {
-  var slice = function (list) { return Array.prototype.slice.call(list); };
-  var meta = {};
-  try { meta = JSON.parse(document.getElementById('review-meta').textContent) || {}; } catch (e) {}
-  slice(document.querySelectorAll('[data-meta]')).forEach(function (el) {
-    var v = meta[el.getAttribute('data-meta')];
-    if (v !== undefined) el.textContent = v;
-  });
+  if (typeof document === "undefined") return;
+  var MR = window.MR, R = window.REVIEW;
+  var $ = function (id) { return document.getElementById(id); };
+  var errBox = $("review-error");
+  if (!R || typeof R !== "object") {
+    errBox.innerHTML = "<b>The REVIEW data block did not run</b> — look for a syntax error, or \"&lt;/script\" inside a field. " +
+      "Run <code>check-review.mjs</code> on this file for the error.";
+    errBox.hidden = false;
+    return;
+  }
+  var slice = function (l) { return Array.prototype.slice.call(l); };
+  var D = MR.dec(R), arr = MR.arr;
+  function esc(s) {
+    return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  }
+  function html(s) { return s == null ? "" : String(s); }
+  function plural(n, one, many) { return n + " " + (n === 1 ? one : (many || one + "s")); }
+  // A Mermaid label: one line, no double quotes (they would end the label), never empty
+  // (an empty label breaks the chart).
+  function lbl(s) { return String(s == null ? "" : s).replace(/"/g, "'").replace(/\s*\n\s*/g, " ").trim() || "—"; }
+  function mermaid(body) { return '<pre class="mermaid">\nflowchart LR\n  ' + esc(body) + "\n</pre>"; }
+  function sevPill(s) { return '<span class="sev ' + esc(s) + '">' + esc(MR.SEV[s] || s) + "</span>"; }
+  function chip(pair) { return pair ? '<span class="chip ' + pair[0] + '">' + esc(pair[1]) + "</span>" : ""; }
+  function issueLink(n) { return '<a href="#issue-' + esc(n) + '" data-goto="' + MR.issueTab(R, n) + '">Issue ' + esc(n) + "</a>"; }
+  function decLink(id) { return '<a href="#decision-' + esc(id) + '" data-goto="decisions">' + esc(id) + "</a>"; }
+  function covered(r) { return MR.list(r.issues).map(issueLink).join(", ") || "—"; }
+  function table(cls, heads, rows) {
+    return '<div class="table-wrap"><table class="' + cls + '"><thead><tr>' +
+      heads.map(function (h) { return "<th>" + h + "</th>"; }).join("") + "</tr></thead><tbody>" + rows + "</tbody></table></div>";
+  }
+  function head(h, p) { return '<div class="section-head"><h2>' + h + "</h2>" + (p ? "<p>" + p + "</p>" : "") + "</div>"; }
+  function filters(label) {
+    return '<div class="filters" role="group" aria-label="' + label + '">' +
+      [["all", "All"], ["crit", "Critical"], ["warn", "Warning"], ["info", "Info"]].map(function (f, i) {
+        return '<button type="button" data-filter="' + f[0] + '" aria-pressed="' + (i === 0) + '">' + f[1] + "</button>";
+      }).join("") + "</div>";
+  }
+  function emptyRow(cols, text) { return '<tr><td colspan="' + cols + '">' + text + "</td></tr>"; }
+  var src = esc(R.source), tgt = esc(R.target), c = MR.counts(R), basis = MR.basis(R);
 
-  var KEY = 'merge-review-' + meta.target + '-' + meta.source;
+  function drawHeader() {
+    var stats = [
+      ["", R.sourceCommits, "commits on " + src], ["", R.targetCommits, "commits on " + tgt],
+      ["", R.filesBoth, "files changed on both"], ["", c.conflictFiles, "files with conflict markers"],
+      ["crit", c.crit, "critical issues"], ["warn", c.warn, "warnings"], ["info", c.decisions, "decisions for you"]
+    ];
+    $("review-head").outerHTML =
+      '<div class="eyebrow">Merge review · ' + esc(R.date) + " · rev " + esc(R.rev) + "</div>" +
+      "<h1>Merging " + src + " into " + tgt + "</h1>" +
+      '<div class="direction"><span class="branch source">' + src + " · " + esc(R.sourceHash) + '</span><span class="arrow">into</span>' +
+      '<span class="branch target">' + tgt + " · " + esc(R.targetHash) + "</span></div>" +
+      '<p class="lede">Nothing has been merged yet. Each tab is one view of the merge. You make every choice on the <b>Decisions</b> tab, which reflects the latest verification. Every pick starts on the recommended option, so the bar at the bottom already holds a full reply: change what you disagree with, then copy it.</p>' +
+      '<div class="stats">' + stats.map(function (s) {
+        return '<div class="stat' + (s[0] ? " " + s[0] : "") + '"><b>' + esc(s[1] == null ? "—" : s[1]) + "</b><span>" + s[2] + "</span></div>";
+      }).join("") + "</div>";
+  }
+
+  function tabButton(id, shortName, name, small) {
+    return '<button type="button" role="tab" data-tab="' + id + '" data-short="' + esc(shortName) + '" id="tab-' + id +
+      '" aria-controls="panel-' + id + '" aria-selected="false">' + name + "<small>" + small + "</small></button>";
+  }
+  function drawTabs() {
+    var b = tabButton("source", "Source", src, "Source branch · " + plural(arr(R, "sourceAreas").length, "area")) +
+      tabButton("target", "Target", tgt, "Target branch · " + plural(arr(R, "targetAreas").length, "area")) +
+      tabButton("combined", "Combined", "Combined", c.conflictFiles + " conflicted · " + plural(c.risky, "risky clean merge")) +
+      tabButton("issues", "Issues", "Issues", "First pass · " + plural(arr(R, "issues").length, "issue"));
+    MR.rounds(R).forEach(function (r, k) {
+      var rc = MR.roundCounts(r);
+      b += tabButton("verify-" + (k + 1), "Verification " + (k + 1), "Verification " + (k + 1),
+        rc.found + " new · " + rc.corrected + " corrected · " + rc.refuted + " refuted");
+    });
+    b += tabButton("decisions", "Decisions", "Decisions", c.decisions + " to decide");
+    $("review-tabs").innerHTML = b;
+  }
+  function panel(id, body) {
+    return '<div role="tabpanel" data-tab="' + id + '" id="panel-' + id + '" aria-labelledby="tab-' + id + '" hidden>' + body + "</div>";
+  }
+
+  function branchPanel(id, name, other, commits, files, summary, areas) {
+    var rows = areas.map(function (a) {
+      return '<tr><td class="num">' + esc(a.id) + '</td><td><span class="area">' + esc(a.area) + "</span>" +
+        (a.sub ? '<span class="sub">' + esc(a.sub) + "</span>" : "") + "</td><td>" + html(a.what) + "</td><td>" + html(a.plain) +
+        '</td><td><span class="chip ' + esc(a.collides) + '">' + esc(MR.COLLIDE[a.collides] || a.collides) + "</span>" +
+        (a.reason ? '<span class="sub">' + html(a.reason) + "</span>" : "") + "</td></tr>";
+    }).join("") || emptyRow(5, "No changes since the merge base.");
+    return panel(id, "<section>" + head("What " + name + " changed",
+      esc(commits) + " commits and " + esc(files) + " files since the merge base. " + html(summary) +
+      " The last column says how much each change collides with " + other + ".") +
+      table("branch-table", ["#", "Area", "What changed", "In plain words", "Collides with " + other], rows) + "</section>");
+  }
+
+  function combinedPanel() {
+    var cb = R.combined || {};
+    var still = c.risky === 0 ? "none need checking" : c.risky === 1 ? "1 still needs checking" : c.risky + " still need checking";
+    var clean = (Number.isInteger(cb.clean) ? plural(cb.clean, "clean merge") + ", " : "") + still;
+    var flow = 'MB["merge base ' + lbl(R.mergeBase) + '"] --> S["' + lbl(R.source) + ": +" + lbl(R.sourceCommits) + ' commits"]\n' +
+      '  MB --> T["' + lbl(R.target) + ": +" + lbl(R.targetCommits) + ' commits"]\n' +
+      '  S -->|"' + lbl(cb.sourceDid) + '"| M{"merge"}\n' +
+      '  T -->|"' + lbl(cb.targetDid) + '"| M\n' +
+      '  M --> C["' + c.conflictFiles + ' files with conflict markers"]\n' +
+      '  M --> Q["' + lbl(clean) + '"]';
+    var conflicts = arr(R, "conflicts").map(function (x) {
+      return "<tr><td><code>" + esc(x.file) + '</code></td><td><span class="chip kind">' + esc(x.kind) +
+        (x.hunks ? " ×" + esc(x.hunks) : "") + "</span></td><td>" + html(x.what) + "</td><td>" + covered(x) + "</td></tr>";
+    }).join("") || emptyRow(4, "No file will have conflict markers.");
+    var risky = arr(R, "risky").map(function (x) {
+      return "<tr><td><code>" + esc(x.file) + '</code></td><td><span class="chip ' + esc(x.risk) + '">' + esc(MR.RISK[x.risk] || x.risk) +
+        "</span></td><td>" + html(x.why) + "</td><td>" + covered(x) + "</td></tr>";
+    }).join("") || emptyRow(4, "None found: every clean merge was checked and is consistent.");
+    return panel("combined",
+      "<section>" + head("Big picture", html(cb.basePara)) + mermaid(flow) +
+      '<div class="point"><strong>The one thing to understand</strong><p>' + html(cb.point) + "</p></div></section>" +
+      "<section>" + head("Conflict map", "The " + plural(c.conflictFiles, "file") + " that will have conflict markers, and the issue that covers each one. Type: <b>UU</b> both edited · <b>AA</b> both added the same filename · <b>DU</b> deleted on " + tgt + ", edited on " + src + " · <b>UD</b> edited on " + tgt + ", deleted on " + src + ".") +
+      table("conflict-table", ["File", "Type", "What collides", "Covered by"], conflicts) + "</section>" +
+      "<section>" + head("Clean merges that still need checking", "Files changed on both sides that merged without a conflict marker, but where the two sides' changes don't agree. A clean merge is not a correct merge.") +
+      table("conflict-table", ["File", "Risk", "Why it is not safe", "Covered by"], risky) + "</section>");
+  }
+
+  function decidedIn(i) {
+    var w = MR.withdrawalOf(R, i.n);
+    if (w) return w.by != null ? "Replaced by " + issueLink(w.by)
+      : 'Withdrawn in <a href="#panel-verify-' + w.round + '" data-goto="verify-' + w.round + '">Verification ' + w.round + "</a>";
+    if (i.decision === "small") return "Small fixes";
+    var ids = MR.cardsFor(R, i.n);
+    if (ids.length) return ids.map(decLink).join(", ");
+    return i.decision ? decLink(i.decision) : "No decision needed";
+  }
+  // One issue: its row, then a detail row with the example and the flow (or why there is none).
+  function issueRows(list, finding) {
+    return list.map(function (i) {
+      var row = '<tr class="issue" id="issue-' + esc(i.n) + '" data-sev="' + esc(i.sev) + '"><td class="num">' + esc(i.n) + "</td><td>" +
+        sevPill(i.sev) + (finding && i.tag ? '<span class="sub">' + chip(MR.TAG[i.tag]) + "</span>" : "") + "</td>" +
+        '<td><span class="title">' + esc(i.title) + "</span></td><td>" + html(i.what) + "</td><td>" + decidedIn(i) + "</td></tr>";
+      if (!i.example && !i.flow && !i.single) return row;
+      var cells = (i.example ? '<div><span class="label">' + (finding ? "Verified in the code" : "Example") + '</span><pre class="code">' + esc(i.example) + "</pre></div>" : "") +
+        (i.flow ? '<div><span class="label">Flow</span>' + mermaid(i.flow) + "</div>"
+                : i.single ? '<div><span class="label">Single step</span><p>No flow to draw: ' + html(i.single) + ".</p></div>" : "");
+      return row + '<tr class="detail" data-sev="' + esc(i.sev) + '"><td></td><td colspan="4"><div class="detail-grid">' + cells + "</div></td></tr>";
+    }).join("");
+  }
+  var ISSUE_HEADS = ["#", "Severity", "Issue", "What's happening", "Decided in"];
+
+  function issuesPanel() {
+    return panel("issues", "<section>" + head("Issues found", "The first pass. Each issue has a short explanation, a real example from the code and, where steps chain together, a flowchart. The last column says which decision covers it.") +
+      filters("Filter by severity") + table("issues", ISSUE_HEADS, issueRows(arr(R, "issues"), false) || emptyRow(5, "No issues found.")) +
+      '<div class="legend"><span>' + sevPill("crit") + " breaks at runtime or loses data if ignored</span><span>" + sevPill("warn") +
+      " likely bug; your call</span><span>" + sevPill("info") + " good to know</span></div></section>");
+  }
+
+  function roundPanel(r, k) {
+    var rc = MR.roundCounts(r), id = "verify-" + (k + 1);
+    var claims = arr(r, "claims").map(function (g) {
+      return '<span class="group-label">' + esc(g.group) + "</span>" + table("claims", ["Claim", "Verdict", "What we found"],
+        arr(g, "rows").map(function (x) {
+          return "<tr><td>" + esc(x.claim) + "</td><td>" + chip(MR.VERDICT[x.verdict]) + "</td><td>" + html(x.found) + "</td></tr>";
+        }).join(""));
+    }).join("");
+    var refuted = arr(r, "refuted").map(function (x) {
+      return "<tr><td>" + esc(x.suspicion) + '</td><td><span class="sev ok">Refuted</span></td><td>' + html(x.basis) + "</td></tr>";
+    }).join("") || emptyRow(3, "Nothing was refuted.");
+    var way = arr(r, "onTheWay").map(function (x) {
+      return "<tr><td><b>" + esc(x.name) + ".</b> " + html(x.what) + "</td><td>" + esc(x.effect) + "</td></tr>";
+    }).join("");
+    var unchecked = arr(r, "unchecked").map(function (x) {
+      return "<tr><td>" + esc(x.item) + "</td><td>" + esc(x.why) + "</td></tr>";
+    }).join("") || emptyRow(2, "Nothing; every claim was checked.");
+    return panel(id,
+      '<section><div class="stats"><div class="stat"><b>' + esc(r.checks == null ? "—" : r.checks) + "</b><span>independent checks</span></div>" +
+      '<div class="stat crit"><b>' + rc.found + "</b><span>new findings</span></div>" +
+      '<div class="stat warn"><b>' + rc.corrected + "</b><span>earlier claims corrected</span></div>" +
+      '<div class="stat ok"><b>' + rc.refuted + "</b><span>suspicions refuted</span></div></div>" +
+      '<div class="point ok"><strong>How this round was checked</strong><p>' + html(r.how) + "</p></div>" +
+      (r.changed ? '<div class="point crit"><strong>What changed most</strong><p>' + html(r.changed) + "</p></div>" : "") + "</section>" +
+      "<section>" + head("New findings", "Things the earlier tabs missed. Each one is decided on the Decisions tab.") + filters("Filter by severity") +
+      table("issues", ["#", "Severity", "Finding", "What's happening", "Decided in"], issueRows(arr(r, "findings"), true) || emptyRow(5, "No new findings.")) + "</section>" +
+      (claims ? "<section>" + head("Every earlier claim, checked", "One row per claim on the earlier tabs. \"Holds\" means it was right as written.") + claims + "</section>" : "") +
+      "<section>" + head("Refuted", "Suspicions that turned out wrong. Worth recording, because it shows where no merge effort is needed.") +
+      table("verdicts", ["What was suspected", "Verdict", "Basis"], refuted) + "</section>" +
+      (way ? "<section>" + head("Found on the way, not caused by this merge", "Bugs that are the same on both branches. They are not merge decisions; the Decisions tab lists them as follow-ups.") +
+        table("verdicts", ["Bug", "Effect"], way) + "</section>" : "") +
+      "<section>" + head("What we could not check") + table("verdicts", ["Item", "Why"], unchecked) + "</section>");
+  }
+
+  function card(cd) {
+    var o = arr(cd, "options"), rec = o[cd.rec - 1] || {}, covers = MR.issuesFor(R, cd.id);
+    var opts = o.map(function (op, k) {
+      var isRec = k + 1 === cd.rec;
+      return "<tr" + (isRec ? ' class="rec"' : "") + "><td>" + (k + 1) + (isRec ? " ✓" : "") + " · " + esc(op.name) + "</td><td>" + html(op.do) +
+        "</td><td>" + html(op.get) + "</td><td>" + html(op.risk) + '</td><td><span class="effort">' + esc(op.effort || "—") + "</span></td></tr>";
+    }).join("");
+    var select = '<select class="pick" data-issue="' + esc(cd.id) + '" data-rec="' + esc(cd.rec) + '" aria-label="Pick for ' + esc(cd.id) +
+      '"><option value="">—</option>' + o.map(function (op, k) { return '<option value="' + (k + 1) + '">' + (k + 1) + "</option>"; }).join("") +
+      '<option value="other">Other</option></select>';
+    return '<article class="dcard" id="decision-' + esc(cd.id) + '" data-sev="' + esc(cd.sev) + '">' +
+      '<div class="dcard-head"><span class="num">' + esc(cd.id) + "</span><h3>" + esc(cd.title) + "</h3>" + sevPill(cd.sev) + chip(MR.CARD_STATUS[cd.status]) + "</div>" +
+      '<p class="thepoint">' + html(cd.point) + "</p>" +
+      '<div class="explain"><div><span class="label">What\'s going on</span><p>' + html(cd.going) +
+      (covers.length ? " Covers " + covers.map(issueLink).join(", ") + "." : "") + "</p></div>" +
+      '<div><span class="label">Why it\'s a problem</span><p>' + html(cd.problem) + "</p></div></div>" +
+      '<div class="explain">' + (cd.example ? '<div><span class="label">Example</span><pre class="code">' + esc(cd.example) + "</pre></div>" : "") +
+      (cd.flow ? '<div><span class="label">How it goes wrong</span>' + mermaid(cd.flow) + "</div>"
+               : cd.single ? '<div><span class="label">Single step</span><p>No flow to draw: ' + html(cd.single) + ".</p></div>" : "") + "</div>" +
+      table("opts", ["Option", "What you do", "What you get", "Risk", "Effort"], opts) +
+      '<div class="recbox"><p><strong>Recommendation: option ' + esc(cd.rec) + " (" + esc(rec.name) + ").</strong> " + html(cd.why) + "</p>" + select + "</div></article>";
+  }
+
+  function decisionsPanel() {
+    var cs = MR.cards(R), after = D.after || {};
+    var glance = cs.map(function (cd) {
+      var rec = arr(cd, "options")[cd.rec - 1] || {};
+      return '<tr><td class="num">' + decLink(cd.id) + "</td><td>" + esc(cd.title) + "</td><td>" + esc(cd.rec) + " · " + esc(rec.name) +
+        '</td><td><span class="effort">' + esc(rec.effort || "—") + "</span></td><td>" + esc(cd.risk || "—") + "</td></tr>";
+    }).join("") || emptyRow(5, "Nothing to decide.");
+    var small = arr(D, "small").map(function (s) {
+      return "<tr><td>" + esc(s.name) + "</td><td>" + chip(MR.SMALL[s.status]) + "</td><td>" + html(s.what) + "</td></tr>";
+    }).join("");
+    var fus = MR.followups(R).map(function (f) {
+      var sel = '<select class="pick" data-issue="' + esc(f.id) + '" data-rec="' + esc(f.rec) + '" aria-label="Action for follow-up ' + esc(f.id) +
+        '"><option value="">—</option>' + Object.keys(MR.FOLLOW).map(function (v) {
+          return '<option value="' + v + '">' + MR.FOLLOW[v] + (v === f.rec ? " ✓" : "") + "</option>";
+        }).join("") + "</select>";
+      return '<tr class="issue" data-sev="ok"><td class="num">' + esc(f.id) + '</td><td><span class="chip v-open">' + esc(f.origin) + "</span></td>" +
+        '<td><span class="title">' + esc(f.title) + "</span></td><td>" + html(f.what) + "</td><td>" + sel + "</td></tr>";
+    }).join("");
+    var gloss = arr(D, "glossary").map(function (g) { return "<div><dt>" + esc(g.term) + "</dt><dd>" + html(g.def) + "</dd></div>"; }).join("");
+    var flow = 'P["your picks"] --> B["backup ref saved"]\n  B --> M["git merge --no-commit --no-ff ' + lbl(R.source) + '"]\n' +
+      '  M --> R["resolve markers by your choices"]\n  R --> S["apply the semantic fixes"]\n' +
+      '  S --> T["' + lbl(after.tests) + '"]\n  T --> H["' + lbl(after.handoff) + '"]';
+    return panel("decisions",
+      '<section><div class="point ok"><strong>Based on <span data-basis>' + esc(basis.name) + "</span></strong><p>" + html(D.basisNote) + "</p></div>" +
+      arr(D, "before").map(function (b) { return '<div class="point crit"><strong>' + esc(b.title) + "</strong><p>" + html(b.html) + "</p></div>"; }).join("") + "</section>" +
+      (gloss ? "<section>" + head("Words used here") + '<dl class="glossary">' + gloss + "</dl></section>" : "") +
+      "<section>" + head("Recommendations at a glance", 'Effort is a rough guess: <span class="effort">S</span> a few hours · <span class="effort">M</span> about a day · <span class="effort">L</span> several days. Risk is what could go wrong if you follow the recommendation. Each card below explains why.') +
+      table("verdicts", ["#", "Decision", "Recommended", "Effort", "Risk"], glance) +
+      '<div class="recbox"><p><strong>Every pick starts on its recommendation</strong>, follow-ups included, so the reply below is ready to copy as it is. Change any pick you disagree with; this button puts them all back.</p>' +
+      '<button type="button" class="userec">Reset to recommendations</button></div></section>' +
+      (cs.length ? "<section>" + head("The decisions, one at a time", 'Each card says what is going on, why it is a problem, a real example, the options, and what we recommend. Its picker starts on the recommendation. "Other" means you\'ll describe your own approach in the reply.') +
+        filters("Filter decisions by severity") + '<div class="dcards">' + cs.map(card).join("") + "</div></section>" : "") +
+      (small ? "<section>" + head("Small fixes and notes, no decision needed", "These have one right answer, or are only worth knowing. They are applied (or left alone) as described.") +
+        table("verdicts", ["Item", "Status", "In plain words"], small) + "</section>" : "") +
+      (fus ? "<section>" + head("Follow-ups after the merge", "Found along the way. Pick what to do with each one.") +
+        table("issues", ["#", "Origin", "What it is", "In plain words", "Action (recommended ✓)"], fus) + "</section>" : "") +
+      "<section>" + head("What happens after you decide") + mermaid(flow) +
+      '<div class="point"><strong>' + esc(after.gitTitle) + "</strong><p>I show a summary of your picks and wait for your go-ahead. Then I save a backup ref, merge with <code>--no-commit</code>, apply your choices and run " +
+      esc(after.tests) + ". " + html(after.gitLine) + " If a code path can't be exercised, I'll name it.</p></div></section>");
+  }
+
+  function drawPanels() {
+    var p = branchPanel("source", src, tgt, R.sourceCommits, R.sourceFiles, R.sourceSummary, arr(R, "sourceAreas")) +
+      branchPanel("target", tgt, src, R.targetCommits, R.targetFiles, R.targetSummary, arr(R, "targetAreas")) +
+      combinedPanel() + issuesPanel();
+    MR.rounds(R).forEach(function (r, k) { p += roundPanel(r, k); });
+    $("review-panels").innerHTML = p + decisionsPanel();
+  }
+
+  var failed = [];
+  [drawHeader, drawTabs, drawPanels].forEach(function (f) {
+    try { f(); } catch (e) { failed.push(f.name + ": " + e.message); }
+  });
+  var problems = failed.concat(MR.problems(R));
+  if (problems.length) {
+    errBox.innerHTML = "<b>The review data has " + plural(problems.length, "problem") + " — fix them in the REVIEW block:</b><ul>" +
+      problems.map(function (p) { return "<li>" + esc(p) + "</li>"; }).join("") + "</ul>";
+    errBox.hidden = false;
+  }
+
+  /* ---- Interaction: tabs, cross-tab links, severity filters, pickers and the reply bar. ---- */
+  var KEY = "merge-review-" + R.target + "-" + R.source;
   var tabs = slice(document.querySelectorAll('[role="tab"]'));
   var panels = slice(document.querySelectorAll('[role="tabpanel"]'));
-  var decisions = document.getElementById('panel-decisions');
-  var picks = slice(decisions.querySelectorAll('select.pick'));
-  var replyEl = document.getElementById('reply');
-  var replyTabEl = document.getElementById('reply-tab');
-  var statusEl = document.getElementById('copy-status');
-
+  var decisions = $("panel-decisions");
+  if (!decisions) return;
+  var picks = slice(decisions.querySelectorAll("select.pick"));
+  var replyEl = $("reply"), replyTabEl = $("reply-tab"), statusEl = $("copy-status");
   function save(suffix, value) { try { localStorage.setItem(KEY + suffix, value); } catch (e) {} }
   function load(suffix) { try { return localStorage.getItem(KEY + suffix); } catch (e) { return null; } }
 
-  // The Decisions tab always reflects the latest round: the last Verification tab, or the first pass.
-  var rounds = tabs.filter(function (b) { return /^verify-/.test(b.getAttribute('data-tab')); });
-  var basisId = rounds.length ? rounds[rounds.length - 1].getAttribute('data-tab') : 'issues';
-  var basisName = rounds.length ? rounds[rounds.length - 1].getAttribute('data-short') : 'the first pass';
-  slice(document.querySelectorAll('[data-basis]')).forEach(function (el) { el.textContent = basisName; });
-
-  var decisionsTab = document.getElementById('tab-decisions');
-  var badge = document.createElement('span');
-  badge.className = 'tabbadge';
-  badge.textContent = 'Decide here';
-  decisionsTab.appendChild(badge);
+  var badge = document.createElement("span");
+  badge.className = "tabbadge";
+  badge.textContent = "Decide here";
+  $("tab-decisions").appendChild(badge);
 
   function showTab(id) {
-    if (!document.getElementById('panel-' + id)) id = 'decisions';
+    if (!$("panel-" + id)) id = "decisions";
     tabs.forEach(function (b) {
-      var on = b.getAttribute('data-tab') === id;
-      b.setAttribute('aria-selected', String(on));
+      var on = b.getAttribute("data-tab") === id;
+      b.setAttribute("aria-selected", String(on));
       b.tabIndex = on ? 0 : -1;
     });
-    panels.forEach(function (p) { p.hidden = p.getAttribute('data-tab') !== id; });
-    save(':tab:' + meta.rev, id);
+    panels.forEach(function (p) { p.hidden = p.getAttribute("data-tab") !== id; });
+    save(":tab:" + R.rev, id);
   }
-
   tabs.forEach(function (b, i) {
-    b.addEventListener('click', function () { showTab(b.getAttribute('data-tab')); });
-    b.addEventListener('keydown', function (e) {
+    b.addEventListener("click", function () { showTab(b.getAttribute("data-tab")); });
+    b.addEventListener("keydown", function (e) {
       var next = null;
-      if (e.key === 'ArrowRight') next = tabs[(i + 1) % tabs.length];
-      if (e.key === 'ArrowLeft') next = tabs[(i - 1 + tabs.length) % tabs.length];
+      if (e.key === "ArrowRight") next = tabs[(i + 1) % tabs.length];
+      if (e.key === "ArrowLeft") next = tabs[(i - 1 + tabs.length) % tabs.length];
       if (!next) return;
       e.preventDefault();
-      showTab(next.getAttribute('data-tab'));
+      showTab(next.getAttribute("data-tab"));
       next.focus();
     });
   });
 
   // Cross-tab links: open the tab, then scroll to the target element.
-  slice(document.querySelectorAll('a[data-goto]')).forEach(function (a) {
-    a.addEventListener('click', function (e) {
-      e.preventDefault();
-      showTab(a.getAttribute('data-goto'));
-      var target = document.getElementById((a.getAttribute('href') || '').replace(/^#/, ''));
-      if (target && target.scrollIntoView) target.scrollIntoView({ block: 'center' });
-    });
+  document.addEventListener("click", function (e) {
+    var a = e.target.closest && e.target.closest("a[data-goto]");
+    if (!a) return;
+    e.preventDefault();
+    showTab(a.getAttribute("data-goto"));
+    var target = $((a.getAttribute("href") || "").replace(/^#/, ""));
+    if (target && target.scrollIntoView) target.scrollIntoView({ block: "center" });
   });
 
   // Severity filters are scoped to their own section; they hide issue rows and decision cards.
-  slice(document.querySelectorAll('.filters')).forEach(function (group) {
-    var scope = group.closest('section');
-    var buttons = slice(group.querySelectorAll('[data-filter]'));
+  slice(document.querySelectorAll(".filters")).forEach(function (group) {
+    var scope = group.closest("section");
+    var buttons = slice(group.querySelectorAll("[data-filter]"));
     buttons.forEach(function (b) {
-      b.addEventListener('click', function () {
-        var f = b.getAttribute('data-filter');
+      b.addEventListener("click", function () {
+        var f = b.getAttribute("data-filter");
         slice(scope.querySelectorAll('tr[data-sev]:not([data-sev="ok"]), article[data-sev]')).forEach(function (el) {
-          el.hidden = !(f === 'all' || el.getAttribute('data-sev') === f);
+          el.hidden = !(f === "all" || el.getAttribute("data-sev") === f);
         });
-        buttons.forEach(function (x) { x.setAttribute('aria-pressed', String(x.getAttribute('data-filter') === f)); });
+        buttons.forEach(function (x) { x.setAttribute("aria-pressed", String(x.getAttribute("data-filter") === f)); });
       });
     });
   });
@@ -813,24 +959,20 @@ flowchart LR
   // The copied reply starts with the page revision, so Claude can tell
   // whether this page was republished from another session.
   function header() {
-    return '[merge-review ' + meta.source + ' → ' + meta.target + ' · rev ' + meta.rev +
-      ' · updated ' + meta.updated + ' · based on "' + basisName + '"]';
+    return "[merge-review " + R.source + " → " + R.target + " · rev " + R.rev + " · updated " + R.updated + ' · based on "' + basis.name + '"]';
   }
-
   function buildReply() {
-    var parts = [];
-    var missing = 0;
-    var store = {};
+    var parts = [], missing = 0, store = {};
     picks.forEach(function (s) {
-      var id = s.getAttribute('data-issue');
+      var id = s.getAttribute("data-issue");
       store[id] = s.value;
       if (!s.value) { missing++; return; }
-      parts.push(id + ':' + (s.value === 'other' ? 'other (…describe)' : s.value));
+      parts.push(id + ":" + (s.value === "other" ? "other (…describe)" : s.value));
     });
     replyEl.textContent = parts.length
-      ? header() + ' ' + parts.join(' ') + (missing ? '   (' + missing + ' still open)' : '')
-      : 'Pick an option on the Decisions tab';
-    save(':picks:' + basisId, JSON.stringify(store));
+      ? header() + " " + parts.join(" ") + (missing ? "   (" + missing + " still open)" : "")
+      : "Pick an option on the Decisions tab";
+    save(":picks:" + basis.id, JSON.stringify(store));
   }
 
   // Every pick starts on its recommendation (data-rec). Saved picks belong to the round the
@@ -838,23 +980,22 @@ flowchart LR
   // that adds or reorders cards keeps them, a new card starts on its recommendation, and a
   // new round starts fresh from the recommendations.
   var saved = null;
-  try { saved = JSON.parse(load(':picks:' + basisId) || 'null'); } catch (e) {}
-  if (!saved || typeof saved !== 'object') saved = {};
+  try { saved = JSON.parse(load(":picks:" + basis.id) || "null"); } catch (e) {}
+  if (!saved || typeof saved !== "object") saved = {};
   picks.forEach(function (s) {
-    var v = saved[s.getAttribute('data-issue')];
-    if (typeof v === 'string') s.value = v;
-    else if (s.hasAttribute('data-rec')) s.value = s.getAttribute('data-rec');
+    var v = saved[s.getAttribute("data-issue")];
+    if (typeof v === "string") s.value = v;
+    else if (s.hasAttribute("data-rec")) s.value = s.getAttribute("data-rec");
   });
-  picks.forEach(function (s) { s.addEventListener('change', buildReply); });
-
-  slice(decisions.querySelectorAll('.userec')).forEach(function (b) {
-    b.addEventListener('click', function () {
-      picks.forEach(function (s) { if (s.hasAttribute('data-rec')) s.value = s.getAttribute('data-rec'); });
+  picks.forEach(function (s) { s.addEventListener("change", buildReply); });
+  slice(decisions.querySelectorAll(".userec")).forEach(function (b) {
+    b.addEventListener("click", function () {
+      picks.forEach(function (s) { if (s.hasAttribute("data-rec")) s.value = s.getAttribute("data-rec"); });
       buildReply();
     });
   });
 
-  document.getElementById('copy').addEventListener('click', function () {
+  $("copy").addEventListener("click", function () {
     var text = replyEl.textContent;
     function selectFallback() {
       var range = document.createRange();
@@ -862,15 +1003,15 @@ flowchart LR
       var sel = window.getSelection();
       sel.removeAllRanges();
       sel.addRange(range);
-      statusEl.textContent = 'Selected: press Ctrl/Cmd+C';
+      statusEl.textContent = "Selected: press Ctrl/Cmd+C";
     }
     try {
-      navigator.clipboard.writeText(text).then(function () { statusEl.textContent = 'Copied'; }, selectFallback);
+      navigator.clipboard.writeText(text).then(function () { statusEl.textContent = "Copied"; }, selectFallback);
     } catch (e) { selectFallback(); }
   });
 
-  if (replyTabEl) replyTabEl.textContent = 'Decisions · rev ' + meta.rev;
-  showTab(load(':tab:' + meta.rev) || 'decisions');
+  if (replyTabEl) replyTabEl.textContent = "Decisions · rev " + R.rev;
+  showTab(load(":tab:" + R.rev) || "decisions");
   buildReply();
 })();
 </script>

@@ -85,7 +85,8 @@ if (errors.length) {
 }
 const json = JSON.stringify(data).replace(/</g, '\\u003c');
 const titleEsc = data.pageTitle.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
-const page = template.replace('__PAGE_TITLE__', titleEsc).replace('/*__DATA__*/null', json);
+// Replacement functions, not strings: a string would turn `$$`, `$&` or `$'` in the data into something else.
+const page = template.replace('__PAGE_TITLE__', () => titleEsc).replace('/*__DATA__*/null', () => json);
 writeFileSync(outPath, page);
 const items = (data.items || []).length + (data.other || []).length;
 console.log(`resolution: wrote ${outPath} — ${items} tabs (${(data.items || []).length} PR work, ${(data.other || []).length} other), ${(data.ongoing || []).length} ongoing, ${prs.size} PRs.`);

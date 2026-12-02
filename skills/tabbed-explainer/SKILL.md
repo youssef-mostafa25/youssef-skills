@@ -109,24 +109,29 @@ another tab to understand it.
 
 One decision (`D1`, `D2`, …) covers everything settled by the same choice. Something with
 only one sensible answer is not a decision: it goes in the *Settled already* table. Write
-each card like this before building the page:
+each card like this before building the page. The names are the fields of the decision in
+the `DECISIONS` data block:
 
 ```
-### D<n>: <decision title in plain words>
+id: D<n>
+title:    <the decision in plain words; <code> allowed>
+chip:     <optional: the task or area it belongs to>
+point:    <one or two sentences: what you are choosing, before any detail>
+today:    <current behaviour, with file:line references or the real value>
+changes:  <what each option does to that same example; what is lost or risked>
+example:  <optional: the real code, request, row or sequence>
+          exampleLabel: "Illustration" when you invented it
+visual:   <optional: the id of a kit visual's figure (e.g. ta-2) pasted into #decision-visuals,
+           when the answer changes a chain of steps or a before/after: today-after, pipeline,
+           outcome-grid, case-timelines>
 
-The point: <one or two sentences: what you are choosing, before any detail>
-What happens today: <current behaviour, with file:line references or the real value>
-What the answer changes: <what each option does to that same example; what is lost or risked>
-Example: <the real code, request, row or sequence; an invented one is labelled "Illustration">
-Visual: <a slug from the kit when the answer changes a chain of steps or a before/after,
-         e.g. today-after, pipeline, outcome-grid, case-timelines; otherwise none>
+options:
+  1) label: <short name> — do: <what you do> — get: <what you get> — risk: <…> — effort: S | M | L
+  2) label: <…> — do: <…> — …
+  (Other is added by the picker: describe your approach)
 
-Options:
-  1) <what you do> — <what you get> — risk: <…> — effort: S | M | L
-  2) <…>
-  Other — describe your approach
-
-Recommendation: option <n>, because <reason>
+rec: <n, a whole number>   why: <the reason>
+risk: Low | Medium | High   (what could go wrong if the reader follows the recommendation)
 ```
 
 Rules for options:
@@ -143,26 +148,51 @@ Rules for options:
 
 ### Build the tab
 
-Fill the template's Decisions block, in this order: **Recommendations at a glance** (`#`,
-Decision, Recommended, Effort, Risk) with the "Reset to recommendations" button; the
-optional glossary; **the decision cards** (`id="decision-D<n>"`: the point, What happens
-today, What the answer changes, Example, the visual, the options table with `class="rec"`
-and a ✓ on the recommended row, then the recommendation box with the picker); the optional
-**Settled already** table; and **What happens after you decide** (one point box; a
-`pipeline` visual when the follow-on work has several steps). Link to a card from any tab
-with `<a href="#decision-D2" data-goto="decisions">D2</a>`.
+**Write each decision once, in the `DECISIONS` data block** (`<script id="decisions-data">`
+near the end of the template). Its comments name every field and say which take inline
+HTML (`title`, `point`, `today`, `changes`, an option's `do`, `get` and `risk`, `why`, a
+settled item's `name` and `what`, a glossary `def`, `after.html`); every other field
+(`label`, `chip`, `example`, `term` …) is plain text and is escaped for you, so a code
+example needs no `&lt;`. The renderer below it draws the whole tab from that block: the
+tab's count, **Recommendations at a glance** (`#`, Decision, Recommended as "N · label",
+the recommended option's effort, Risk), the optional glossary (hidden when `glossary` is
+empty), **the decision cards** (`id="decision-D<n>"`: the point, What happens today, What
+the answer changes, Example, the visual, the options table with the ✓ on option `rec`,
+then the recommendation box and the picker starting on `rec`), the optional **Settled
+already** table (hidden when `settled` is empty) and **What happens after you decide**
+(`after`, with an optional `after.visual` under it, such as a `pipeline` of the follow-on
+work). **Never hand-edit the drawn Decisions markup**; change the data. A card's visual is
+a kit visual pasted, figure and script, into the hidden `#decision-visuals` holder and
+named by its figure's id in the decision's `visual` field (or in `after.visual`); the
+renderer moves it into place. Only figures in the holder can be named, and each is named
+exactly once. Never write `</script` (in any case) in a field: it ends the block early,
+and the page shows a red banner instead of the tab. Link to a card from any tab with
+`<a href="#decision-D2" data-goto="decisions">D2</a>`. The other tabs stay hand-written
+around their kit visuals.
+
+**Check before every publish:** `node <this skill's folder>/check-page.mjs <page.html>` (the
+script sits next to this SKILL.md). The page shows the data's problems in a red banner;
+the check also checks the file itself (the stamp on the line after `<title>`, any of the
+template's `{{PLACEHOLDER}}`s left outside `<script>` and `<pre>`, the ids the Decisions
+panel is drawn into). With decisions it fails on a duplicate id or one that isn't
+`D<n>`, a `rec` that is not a whole number or not one of its options, a misspelt or
+unknown field, an option with no `do` or effort, a decision with no title, point, why or
+risk, a visual that isn't in `#decision-visuals`, is named twice or is named by nothing,
+the template's sample data left in (`sample: true`), and so on. A card with no `today` or
+`changes` is a warning. A code example such as `{{ .Values.image }}` passes. (Not for a
+page kept by hand: see *Page version*.)
 
 **The picker and reply contract (don't change it):**
 
-- Each card has `<select class="pick" data-issue="D<n>" data-rec="<recommended value>">`
-  with `—` (empty value), one option per numbered row, and `Other` (`value="other"`). Only
-  the Decisions tab has pickers. Set `data-rec` on every one.
-- `#page-meta` holds `page` (a short slug), `rev`, `round` and `updated`. On the first
+- Each card's picker is drawn as `<select class="pick" data-issue="D<n>" data-rec="<rec>">`
+  with `—` (empty value), one option per numbered option, and `Other` (`value="other"`).
+  Only the Decisions tab has pickers.
+- `DECISIONS` holds `page` (a short slug), `rev`, `round` and `updated`. On the first
   publish `rev` is 1. **On every republish, increment `rev` and set `updated`** (UTC,
   `YYYY-MM-DD HH:MM UTC`), and remember the `rev` you published. Bump `round` only when the
   decisions are rebuilt so old picks no longer mean the same thing (options renumbered, a
   card replaced): every picker then starts again from its recommendation.
-- The script starts every picker on its `data-rec` (a saved pick wins), so the bar holds a
+- The script starts every picker on its `rec` (a saved pick wins), so the bar holds a
   complete reply on first load. The copied reply is a header and the picks:
 
   ```
@@ -188,7 +218,7 @@ and allow revision at any point. When a decision changes, edit the same file, bu
 picks:
 
 1. Re-read the live page with the `Artifact` tool (`action: "read"`) and take `rev` from
-   its `#page-meta`.
+   its `DECISIONS` block (`#page-meta` on a page kept by hand).
 2. If the live `rev` is higher than the one you last published, the page was updated in
    another session. Find what changed, take it into account, and tell the user before
    acting.
@@ -209,17 +239,107 @@ says go.
 2. Copy `page-template.html` to the scratchpad as `<topic>.html`. Keep its `<style>` and
    `<script>` blocks exactly as they are. Fill the header, one tab button and one panel
    per tab, and paste each chosen snippet (its `<figure>` and its `<script>`) into its
-   section. With decisions, fill the Decisions tab, `#page-meta` and the reply bar;
-   without, delete all three. Delete the template's HTML comments.
-3. Check that no `{{` is left, every `id` is unique, every name in a `data-goto-node`
-   exists as a `data-node`, and every `DATA` object holds only values from your material.
-   With decisions: every card's picker has a `data-rec` that is one of its options, the
-   ✓ row matches it, and the glance table lists every card.
+   section. With decisions, fill the `DECISIONS` block (delete its `sample: true` line);
+   without, delete the Decisions tab button and panel, the `DECISIONS` block, its
+   `decisions-render` script, the `#decisions-error` banner and the reply bar. Keep the
+   `skill-page` stamp on the line right after `<title>`. Delete the template's HTML comments.
+3. Run `check-page.mjs` and fix everything it reports (not for a page kept by hand: see
+   *Page version*). Then check by hand that every `id`
+   is unique, every name in a `data-goto-node` exists as a `data-node`, and every `DATA`
+   object holds only values from your material.
 4. Publish with the `Artifact` tool: a 2–4 word `<title>` that names the subject, a
    one-sentence `description`, and an `icon`. To change it later, edit the same file and
    publish again (no `icon`).
 5. In the terminal: the point in one or two lines, the tabs in one line, the link. The
    detail lives on the page. With decisions, follow *Decisions → In the terminal*.
+
+## Page version
+
+Every page carries the template version it was built from, on the line right after
+`<title>`:
+
+```html
+<meta name="skill-page" content="tabbed-explainer@2">
+```
+
+A page without it is version 1. `check-page.mjs` holds the current stamp (`CURRENT`) and
+fails a page whose stamp is missing, misplaced or different (with `--by-hand`, an older
+stamp of this skill is only a warning).
+
+| Version | Date | Cutoff | What changed |
+|---|---|---|---|
+| 1 | before 2026-12-02 | — | The Decisions tab is hand-written: each decision repeated in the glance table, its card, its ✓ row and its picker; revision in `#page-meta`. |
+| 2 | 2026-12-02 | yes | The Decisions tab is drawn from the `DECISIONS` data block, checked by `check-page.mjs`; the page carries the `skill-page` stamp. |
+
+**Before editing an existing page**, read its stamp (none = version 1).
+
+- **Current:** edit as usual.
+- **Older, with no cutoff above it:** bring it up on this republish without asking, and set
+  the stamp to the current version. Replace its `<style>` and its scripts; its tabs are
+  hand-written and stay.
+- **A version 1 page with no Decisions tab** (no `#panel-decisions`) is updated the same
+  way, silently and with no question: it only gains the stamp and the template's `<style>`
+  and scripts, so keeping it by hand would change nothing.
+- **Older, across a cutoff:** look in `~/.claude/youssef-skills/page-versions.md` under
+  `## tabbed-explainer` for the page's URL `by-hand at <that cutoff>`, or
+  `- every-old-page: by-hand at <that cutoff>`. A line naming an older cutoff doesn't
+  count. Found → follow it without asking. Not found → say in one sentence what the new
+  version changes, then ask once, one question with three choices: **Update it** · **Keep
+  editing it by hand** · **By hand for every old page of this skill**. Write a by-hand
+  answer in the same turn:
+  - this page: add `- <artifact url>: by-hand at <cutoff>   # <YYYY-MM-DD>`
+  - every old page: replace the section's `- every-old-page: …` line with
+    `- every-old-page: by-hand at <cutoff>   # <YYYY-MM-DD>`
+
+  If the file or its `## tabbed-explainer` section doesn't exist yet, create it (one header
+  line, then the section) and add the line. An updated page is current and needs no entry. To undo a by-hand answer ("update that
+  page after all"), delete its line and update the page; for the every-old-page line, put
+  back `- every-old-page: ask`.
+- **A page kept by hand** keeps its old stamp (or none) and is edited the old way, below.
+  The check script warns and exits 0 on a version 1 page (no stamp, no data block); check a
+  page with an older stamp with `--by-hand`, which turns the stamp check into a warning and
+  still checks its data. The rules that demand a clean check or forbid editing drawn markup
+  don't apply to it.
+
+**Editing a page kept by hand** (version 1, the old way):
+
+- Each decision is written four times; change all four together: its row in
+  **Recommendations at a glance**, its card (`id="decision-D<n>"`), the ✓ row in its
+  options table (`class="rec"` and a ✓ on the recommended row), and its picker's
+  `data-rec` (`<select class="pick" data-issue="D<n>" data-rec="<n>">` with `—` as the
+  empty value, one option per numbered row, and `Other` as `value="other"`).
+- The revision lives in `#page-meta` (`page`, `rev`, `round`, `updated`). Bump `rev` and
+  set `updated` there on every publish; bump `round` only when old picks no longer mean
+  the same thing. A pasted reply is checked against that `rev`.
+- The markup is written by hand: escape `<` and `&` in a `pre.code`, and replace every
+  `{{…}}` placeholder.
+- Before publishing, check by hand that every picker's `data-rec` is one of its options,
+  the ✓ row matches it, the glance table lists every card and every `id` is unique.
+
+**Updating a version 1 page with a Decisions tab to 2:** copy the template and move the
+page's header, tabs and visuals across as they are. Write each decision into `DECISIONS`,
+moving every field: its title, chip, point, What happens today (`today`), What the answer
+changes (`changes`), example and its label, its visual (paste the figure and its script
+into `#decision-visuals` and name the figure's id in `visual`), every option's label,
+`do`, `get`, `risk` and effort, the recommended option (`rec`), the recommendation's
+reason (`why`) and its risk. Move the Settled rows (`settled`), the glossary (`glossary`)
+and the after box (`after`; a `pipeline` in it becomes `after.visual`). Unescape `&lt;`
+`&gt;` `&amp;` when moving a body or example into a plain-text field (`example`, `label`,
+`chip`, `term`); HTML fields keep their markup. Set `rev` one above the old `#page-meta`
+rev, with the same `page` and `round`, so the reader's saved picks still apply.
+
+**Releasing a new version** (when changing this skill): bump the stamp in the template and
+`CURRENT` in `check-page.mjs`, and add a row. Mark it a cutoff only when old pages cannot
+take the new template's style and scripts as they are (the data shape changed, or the page
+must be rebuilt).
+
+`page-versions.md` keeps one section per skill:
+
+```
+## tabbed-explainer
+- every-old-page: ask   # ask | by-hand at <cutoff>
+- https://claude.ai/artifact/<id>: by-hand at 2   # 2026-12-02
+```
 
 ## Red flags: stop and fix
 
@@ -232,7 +352,11 @@ says go.
 | Present a decision without saying which option you'd take | State the recommendation and the reason; the picker starts on it. |
 | Ask the questions in the terminal, or with a question tool, when the page exists | Put them on the Decisions tab; the terminal lists the D-index and the link. |
 | Put pickers on a tab other than Decisions | One Decisions tab, last, holds every picker. |
-| Republish without bumping `rev` | Bump `rev` and `updated` on every publish. |
+| Republish without bumping `rev` | Bump `rev` and `updated` in `DECISIONS` (in `#page-meta` on a page kept by hand) on every publish. |
+| Edit a glance row, a card, a ✓ or a picker's options by hand | Change the decision in `DECISIONS`; the tab is drawn from it. (Not for a page kept by hand: see *Page version*.) |
+| Publish without running `check-page.mjs` | Run it and fix what it reports; a clean run means no red banner. (Not for a page kept by hand: see *Page version*.) |
+| Ask "update or keep by hand?" about an old page with no Decisions tab | Update it silently: it only gains the stamp, the style and the scripts. |
+| Edit an old page without reading its `skill-page` stamp | Read it first and follow *Page version*. |
 | Act on a pasted reply straight away | Check its `rev` against the live page, show the summary table, wait for go. |
 | Use Mermaid for a card's flow, as the merge review does | A kit visual (`today-after`, `pipeline`, `outcome-grid`). |
 | Use Mermaid for a flow | `pipeline` or `sequence-phased`. |
