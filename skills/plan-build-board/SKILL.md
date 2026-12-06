@@ -1074,8 +1074,9 @@ The others are always there.
 | Method | while `method` is set | Only when how the task list was produced is itself worth recording. |
 
 A job's status is the least-advanced status among its tasks (Refuted, By design, Deferred
-and Assigned out count only when every task in it is closed that way, in the order the
-*Status lifecycle* gives). It is drawn, never written. Tab counts are drawn too.
+and Assigned out count only when every task in it is closed that way; when they mix,
+Deferred wins, then Assigned out, then Refuted, then By design, so an open exposure is
+never hidden). It is drawn, never written. Tab counts are drawn too.
 
 Before the first publish, make one `Artifact` call with `action: "quickstart"` and
 `intent: "other"`, as the Artifact tool requires for a new page. The template already

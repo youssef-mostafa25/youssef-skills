@@ -50,6 +50,24 @@ function scripts(startTag) {
   }
   return found;
 }
+// A literal "</script" inside a block that is also its last text leaves nothing behind
+// for endedEarly to see, but it always leaves an end tag outside any block: walk the page
+// as a browser does (a start tag runs to the first end tag) and count those orphans.
+function orphanScriptEnds() {
+  const start = /<script\b[^>]*>/gi, end = /<\/script(?=[\s\/>])/gi;
+  let at = 0, orphans = 0;
+  for (;;) {
+    start.lastIndex = at; end.lastIndex = at;
+    const s = start.exec(page), e = end.exec(page);
+    if (!e) return orphans;
+    if (!s || e.index < s.index) { orphans++; at = e.index + 1; continue; }
+    end.lastIndex = s.index + s[0].length;
+    const close = end.exec(page);
+    if (!close) return orphans;
+    at = close.index + 1;
+  }
+}
+const orphanEnds = orphanScriptEnds();
 function plural(n, word) { return `${n} ${word}${n === 1 ? "" : "s"}`; }
 function lineOf(i) { return page.slice(0, i).split("\n").length; }
 
@@ -109,6 +127,10 @@ for (const b of bodyBlocks) {
   if (b.sample && !isTemplate) {
     problems.push(`PR ${b.n}'s body block is the template's sample (data-sample): delete it, or replace its text and drop data-sample.`);
   }
+}
+if (orphanEnds > 0) {
+  problems.push(`${plural(orphanEnds, '"</script" end tag')} outside any script block: a field or a PR body ` +
+    "contains a literal \"</script\", which ends its block early. Write it as \"<\\/script\".");
 }
 if (window.BOARD.sample === true && !isTemplate) {
   problems.push("BOARD still has sample: true: replace the template's sample data with this board's, then delete that line.");

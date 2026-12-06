@@ -817,7 +817,7 @@ window.MR = (function () {
         "</td><td>" + html(op.get) + "</td><td>" + html(op.risk) + '</td><td><span class="effort">' + esc(op.effort || "—") + "</span></td></tr>";
     }).join("");
     var select = '<select class="pick" data-issue="' + esc(cd.id) + '" data-rec="' + esc(cd.rec) + '" aria-label="Pick for ' + esc(cd.id) +
-      '"><option value="">—</option>' + o.map(function (op, k) { return '<option value="' + (k + 1) + '">' + (k + 1) + "</option>"; }).join("") +
+      '"><option value="">—</option>' + o.map(function (op, k) { return '<option value="' + (k + 1) + '" data-name="' + esc(op.name) + '">' + (k + 1) + "</option>"; }).join("") +
       '<option value="other">Other</option></select>';
     return '<article class="dcard" id="decision-' + esc(cd.id) + '" data-sev="' + esc(cd.sev) + '">' +
       '<div class="dcard-head"><span class="num">' + esc(cd.id) + "</span><h3>" + esc(cd.title) + "</h3>" + sevPill(cd.sev) + chip(MR.CARD_STATUS[cd.status]) + "</div>" +
@@ -964,8 +964,9 @@ window.MR = (function () {
   function buildReply() {
     var parts = [], missing = 0, store = {};
     picks.forEach(function (s) {
-      var id = s.getAttribute("data-issue");
-      store[id] = s.value;
+      var id = s.getAttribute("data-issue"), opt = s.options[s.selectedIndex];
+      // The option's name is saved with its number, so a reordered card still restores the same option.
+      store[id] = { v: s.value, name: (opt && opt.getAttribute("data-name")) || "" };
       if (!s.value) { missing++; return; }
       parts.push(id + ":" + (s.value === "other" ? "other (…describe)" : s.value));
     });
@@ -978,14 +979,23 @@ window.MR = (function () {
   // Every pick starts on its recommendation (data-rec). Saved picks belong to the round the
   // decisions are based on, keyed by data-issue, and win over the recommendation: a republish
   // that adds or reorders cards keeps them, a new card starts on its recommendation, and a
-  // new round starts fresh from the recommendations.
+  // new round starts fresh from the recommendations. A card's pick is found again by its option's
+  // name, so reordering a card's options keeps it; when no option has that name any more, the
+  // picker starts on its recommendation. "Other", an empty pick and a follow-up have no name and
+  // are restored by value.
   var saved = null;
   try { saved = JSON.parse(load(":picks:" + basis.id) || "null"); } catch (e) {}
   if (!saved || typeof saved !== "object") saved = {};
+  function restorePick(s, v) {
+    if (typeof v === "string") v = { v: v, name: "" };
+    if (!v || typeof v !== "object" || typeof v.v !== "string") return false;
+    if (!v.name) { s.value = v.v; return s.value === v.v; }
+    var match = slice(s.options).filter(function (o) { return o.getAttribute("data-name") === v.name; })[0];
+    if (match) s.value = match.value;
+    return !!match;
+  }
   picks.forEach(function (s) {
-    var v = saved[s.getAttribute("data-issue")];
-    if (typeof v === "string") s.value = v;
-    else if (s.hasAttribute("data-rec")) s.value = s.getAttribute("data-rec");
+    if (!restorePick(s, saved[s.getAttribute("data-issue")]) && s.hasAttribute("data-rec")) s.value = s.getAttribute("data-rec");
   });
   picks.forEach(function (s) { s.addEventListener("change", buildReply); });
   slice(decisions.querySelectorAll(".userec")).forEach(function (b) {

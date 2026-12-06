@@ -828,7 +828,6 @@ window.LB = (function () {
       jobsClosed: jobs.length - live.length,
       tasksFixed: liveTasks.filter(function (t) { return t.status === "fixed"; }).length,
       tasksTotal: liveTasks.length,
-      tasksClosed: tasks.length - liveTasks.length,
       // Closed tasks inside jobs that still count, e.g. one refuted task in a job being fixed.
       looseClosed: [].concat.apply([], live.map(function (j) { return tasksOf(B, j.id); }))
         .filter(function (t) { return CLOSED.indexOf(t.status) >= 0; }).length
@@ -905,6 +904,17 @@ window.LB = (function () {
       list(p.closes).concat(list(p.refs)).forEach(function (n) {
         if (issueNs.indexOf(n) < 0) out.push(w + ": issue #" + n + " is not in issues.");
       });
+      // "Builds on" is derived from the chain; the typed target must agree.
+      var inChain = prs.filter(function (x) { return x.chain === p.chain; }), at = inChain.indexOf(p);
+      if (p.shape === "stacked" && at > 0) {
+        if (p.target !== inChain[at - 1].branch)
+          out.push(w + ": its target \"" + p.target + "\" is not PR " + inChain[at - 1].n + "'s branch \"" + inChain[at - 1].branch + "\", which it builds on.");
+      } else {
+        // The bottom of a stack, and every independent PR, targets its chain's base.
+        var chain = chains.filter(function (c) { return c.id === p.chain; })[0];
+        if (chain && p.target !== chain.base)
+          out.push(w + ": its target \"" + p.target + "\" is not its chain's base \"" + chain.base + "\".");
+      }
     });
     chains.forEach(function (c) {
       if (!prs.some(function (p) { return p.chain === c.id; })) out.push("Chain " + c.id + " has no PRs.");
@@ -1053,7 +1063,7 @@ if (typeof document !== "undefined") (function () {
       var prs = uniq(ts.map(function (t) { var j = jobById(t.job); return j ? j.pr : null; }).filter(function (n) { return n != null; }))
         .sort(function (a, b) { return a - b; }).map(function (n) { return "PR " + n; });
       var n = [esc(i.state), ts.length + " task" + (ts.length === 1 ? "" : "s")].concat(prs).join(" · ");
-      return '<section class="group"><div class="ghead"><h2><a href="' + esc(i.url) + '">#' + i.n + "</a>: " + esc(i.title) +
+      return '<section class="group"><div class="ghead"><h2>' + issueLink(i.n) + ": " + esc(i.title) +
         '</h2><span class="rule"></span><span class="n">' + n + "</span></div>" +
         (ts.length ? table("Part of the issue", rows(ts, false)) : "") +
         (i.note ? '<p class="cfg-note">' + html(i.note) + "</p>" : "") + "</section>";
@@ -1234,8 +1244,9 @@ if (typeof document !== "undefined") (function () {
       t.addEventListener("keydown", function (e) {
         var shown = tabs.filter(function (x) { return !x.hidden; });
         var i = shown.indexOf(t), n = shown.length;
-        if (e.key === "ArrowRight") { shown[(i + 1) % n].focus(); select(shown[(i + 1) % n]); }
-        if (e.key === "ArrowLeft") { shown[(i - 1 + n) % n].focus(); select(shown[(i - 1 + n) % n]); }
+        // preventDefault: the arrow would also scroll the overflowing tab strip.
+        if (e.key === "ArrowRight") { e.preventDefault(); shown[(i + 1) % n].focus(); select(shown[(i + 1) % n]); }
+        if (e.key === "ArrowLeft") { e.preventDefault(); shown[(i - 1 + n) % n].focus(); select(shown[(i - 1 + n) % n]); }
       });
     });
 
