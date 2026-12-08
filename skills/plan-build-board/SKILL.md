@@ -40,7 +40,8 @@ and Queue tables carry an **Issue** column. See *Issues*.
 before the board exists**: which tasks are in, every Legacy decision, every choice between
 approaches, every lane exception, the stack. The board is built from the answers, so
 **every task on it is ready to implement: the only thing it still needs from the user is
-approval.** A task that still needs an answer is not on the board yet.
+approval.** A task that still needs an answer is not on the board yet. Building the board
+proposes nothing: proposals start when the user says "next task", "next job" or "next PR".
 
 **Explain first, then ask.** Whenever the user has a decision to make, everything they
 need to make it is explained first, then the questions come as one batch. Both the
@@ -136,10 +137,10 @@ integration-assistant, which reads `force_push`.
 
 - The user says "start a job", "onto the next task", "onto the next job", "onto the next
   PR", "let's work on X", "plan this out". No board yet → investigate, ask every question
-  in one round, then build the board (steps 1–3b), then present at the scope they asked
-  for (*Plan scope*). A board exists → read its version first (*Page version*), then take
-  the next task, job or PR from its Jobs tab. A version 1 board kept by hand that has no
-  Jobs tab, no PRs tab (or the older Stack tab), or tasks from issues but no Issues tab gets
+  in one round, then build the board (steps 1–3b) and **stop**: nothing is proposed until
+  the user says "next task", "next job" or "next PR" (*The first build presents nothing*).
+  A board exists → read its version first (*Page version*), then take the next task,
+  job or PR from its Jobs tab. A version 1 board kept by hand that has no Jobs tab, no PRs tab (or the older Stack tab), or tasks from issues but no Issues tab gets
   step 3 or 3b by hand at the next job boundary.
 - Any work with 2+ tasks that will be worked over more than one turn.
 - The user asks for a plan, or asks what is wrong with something and what it would take to fix.
@@ -167,7 +168,11 @@ user says "start a job" / "take the next job"
 3b PR PLAN on the PRs tab (shape + config per PR), the stack as the user answered
   |
   v
-4 PRESENT at the scope the user asked for (Plan scope):
+  STOP after the first build: the link + "say next task / job / PR to plan"
+  (no job header, no proposal, unless the user's request asked for one in words)
+  |
+  v
+4 PRESENT when the user says next task / job / PR (Plan scope):
   next task: one proposal | next job: job header + one proposal per task
   next PR: every job's header + one proposal per task, in PR order
   + move those tasks to "Plan submitted" (same turn)
@@ -231,9 +236,19 @@ For one PR or independent PRs, say the layout in one line in the question round;
 user may change it. If the plan also passes *Does it qualify*, the stack proposal is one
 of the round's questions, so it is settled before the board is published.
 
-**Step 4 — present at the user's scope** (*Plan scope*): one task, one job, or every job
-in a PR. A job starts with the job header (below), then one proposal per task in it, in
-chat, under the seven headings. Every decision in it was made in the question round, so
+**The first build presents nothing.** The turn that first publishes the board ends with
+its link, each job and PR in one line, and "Say next task, next job or next PR to plan
+the first one." Then stop: no job header, no proposal, and no task moves to `Plan
+submitted`. The words that started the board ("start a job", "plan this out", "work
+through these issues") start the board only; they do not ask for a proposal. The user's
+next message naming a task, job or PR is what starts step 4, at that scope. The one
+exception: the user's request asked for proposals in words alongside the board ("build
+the board and plan Job A", "…and propose the first PR"). Then step 4 follows in the same
+turn, at exactly the scope they named.
+
+**Step 4 — present at the user's scope** (*Plan scope*), once they ask for it: one task,
+one job, or every job in a PR. A job starts with the job header (below), then one
+proposal per task in it, in chat, under the seven headings. Every decision in it was made in the question round, so
 the proposal states the answers and asks nothing. Never one proposal covering several tasks — the board
 tracks tasks, and a merged plan leaves the others with no recorded decision. In the same
 turn, set every presented task's `status` to `plan` with its `effort` and `risk`. Its job,
@@ -352,7 +367,9 @@ plain numbered list is otherwise right.
 ## Plan scope
 
 What the user says sets how much is **planned** at once. It never changes how much is
-**implemented** at once: one job, at most.
+**implemented** at once: one job, at most. The table applies from the message after the
+board's first build; that build itself presents nothing (*The first build presents
+nothing*).
 
 | The user says | Step 4: present | Step 6: implement after approval, then stop |
 |---|---|---|
@@ -1102,6 +1119,8 @@ the link once, in one line.
   the sha3bolly style.
 - Presenting a whole job when the user said "next task", or one job when they said "next
   PR".
+- A job header or a proposal in the turn that first builds the board, when the user's
+  request did not ask for one in words. "Start a job" starts the board, not a proposal.
 - Implementing a second job (or a second task, in task scope) before the user has had the
   review and said to go on, under `review: each-job`. Approved PR plans are not that go.
 - Reading "approve PR 1" as "implement PR 1 in one sitting". Only "without stopping", or

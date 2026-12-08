@@ -9,7 +9,8 @@ every task, job and PR stands.
 
 Say things like:
 
-- "start a job" / "plan this out before you change anything"
+- "start a job" / "plan this out before you change anything" — builds the board, then
+  waits for you to pick what to plan first
 - "onto the next task" — plans one task
 - "onto the next job" — plans every task in the next job
 - "onto the next PR" — plans every task in every job of that PR
@@ -24,7 +25,9 @@ Say things like:
    both in plain words with real examples (the sha3bolly style).
 2. **A link to the board.** Tabs for Jobs, PRs, the work queue, every task, and Issues
    when the work comes from tracked issues. Each status has its own colour, except
-   Refuted and By design, which share a quiet slate (see *The board* below).
+   Refuted and By design, which share a quiet slate (see *The board* below). Claude stops
+   there: nothing is proposed until you say "next task", "next job" or "next PR", unless
+   you asked for it up front ("build the board and plan Job A").
 3. **Proposals.** Each task gets the same seven parts: the issue, why it matters, the
    fix, what you gain, effort, risk, and legacy. Legacy (what happens to the old code)
    is always your call.
